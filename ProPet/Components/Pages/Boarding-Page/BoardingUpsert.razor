@@ -1,0 +1,631 @@
+﻿@page "/boardingupsert"
+@page "/boardingupsert/{Id:int}"
+
+@using ProPet.Data
+@inject IBoardingRepository BoardingRepo
+@inject IPetRepository PetRepo
+@inject ICaretakerRepository CaretakerRepo
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .boarding-container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .boarding-card {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        position: relative;
+        border: none;
+    }
+
+        .boarding-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color), var(--success-color));
+        }
+
+    .boarding-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 1.75rem;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .boarding-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+        .boarding-header h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+        }
+
+    .boarding-body {
+        padding: 2rem;
+    }
+
+    .form-section {
+        margin-bottom: 2.5rem;
+    }
+
+    .section-title {
+        font-size: 1.25rem;
+        color: var(--primary-color);
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 600;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+        margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 0.75rem;
+        color: var(--dark-color);
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+
+    .form-control, .form-select {
+        width: 100%;
+        padding: 0.85rem 1.25rem;
+        border: 1px solid rgba(67, 97, 238, 0.2);
+        border-radius: var(--border-radius-sm);
+        font-size: 1rem;
+        transition: var(--transition);
+        background: var(--hologram-effect);
+    }
+
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+            background: white;
+        }
+
+    .hint-text {
+        font-size: 0.85rem;
+        color: #6b7280;
+        margin-top: 0.5rem;
+    }
+
+    .validation-message {
+        color: var(--warning-color);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+    }
+
+    .alert.alert-danger {
+        color: var(--warning-color);
+        background-color: rgba(247, 37, 133, 0.1);
+        padding: 1rem;
+        border-radius: var(--border-radius-sm);
+        margin-bottom: 1.5rem;
+        border-left: 4px solid var(--warning-color);
+    }
+
+    .btn-group {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .btn {
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        cursor: pointer;
+    }
+
+    .btn-outline {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid rgba(67, 97, 238, 0.2);
+    }
+
+        .btn-outline:hover {
+            background: rgba(67, 97, 238, 0.05);
+            transform: translateY(-2px);
+        }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+        .btn-primary:disabled {
+            background: #bdc3c7;
+            transform: none;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+    .btn-success {
+        background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+    }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+    .status-tag {
+        padding: 0.35rem 0.75rem;
+        border-radius: 50px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .status-pending {
+        background: rgba(255, 193, 7, 0.2);
+        color: #ffc107;
+    }
+
+    .status-confirmed {
+        background: rgba(40, 167, 69, 0.2);
+        color: #28a745;
+    }
+
+    .status-completed {
+        background: rgba(23, 162, 184, 0.2);
+        color: #17a2b8;
+    }
+
+    .status-cancelled {
+        background: rgba(220, 53, 69, 0.2);
+        color: #dc3545;
+    }
+
+    .service-type-container {
+        background: var(--hologram-effect);
+        padding: 1.5rem;
+        border-radius: var(--border-radius-sm);
+        margin-bottom: 1.5rem;
+        border: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .service-type-option {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: var(--border-radius-sm);
+        cursor: pointer;
+        transition: var(--transition);
+    }
+
+        .service-type-option:hover {
+            background: rgba(67, 97, 238, 0.05);
+        }
+
+        .service-type-option.active {
+            background: rgba(67, 97, 238, 0.1);
+            border: 1px solid rgba(67, 97, 238, 0.3);
+        }
+
+    .service-type-icon {
+        width: 36px;
+        height: 36px;
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 1.25rem;
+    }
+
+    .service-type-label {
+        font-weight: 600;
+        color: var(--dark-color);
+    }
+
+    .service-type-price {
+        font-size: 0.9rem;
+        color: #6b7280;
+    }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 768px) {
+        .boarding-container {
+            padding: 1rem;
+        }
+
+        .boarding-body {
+            padding: 1.5rem;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .btn-group {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .boarding-header h2 {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+
+<div class="boarding-container">
+    <div class="boarding-card">
+        <div class="boarding-header">
+            <h2>
+                <i class="bi @(Id == 0 ? "bi-plus-circle" : "bi-pencil-square")"></i>
+                @((Id == 0 ? "สร้าง" : "แก้ไข")) การฝากเลี้ยง
+            </h2>
+        </div>
+
+        <div class="boarding-body">
+            <EditForm Model="boarding" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="alert alert-danger" />
+
+                <!-- Service Type Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-tags"></i>
+                        ประเภทบริการ
+                    </h3>
+
+                    <div class="service-type-container">
+                        <label class="form-label mb-3">ประเภทบริการ</label>
+                        <div class="d-flex gap-3">
+                            <div class="service-type-option @(!isMonthly ? "active" : "")" @onclick="() => ChangeServiceType(false)">
+                                <div class="service-type-icon">
+                                    <i class="bi bi-calendar-day"></i>
+                                </div>
+                                <div>
+                                    <div class="service-type-label">รายวัน</div>
+                                    <div class="service-type-price">500 บาท/วัน</div>
+                                </div>
+                            </div>
+                            <div class="service-type-option @(isMonthly ? "active" : "")" @onclick="() => ChangeServiceType(true)">
+                                <div class="service-type-icon">
+                                    <i class="bi bi-calendar-month"></i>
+                                </div>
+                                <div>
+                                    <div class="service-type-label">รายเดือน</div>
+                                    <div class="service-type-price">12,000 บาท/เดือน</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Boarding Details Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-info-circle"></i>
+                        รายละเอียดการฝากเลี้ยง
+                    </h3>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="PetId">สัตว์เลี้ยง</label>
+                            <InputSelect @bind-Value="boarding.PetId" class="form-control form-select" id="PetId">
+                                <option value="">-- เลือกสัตว์เลี้ยง --</option>
+                                @foreach (var pet in pets)
+                                {
+                                        <option value="@pet.Id">@($"{pet.Name} ({pet.Owner?.FullName})")</option>
+                                }
+                            </InputSelect>
+                            <div class="hint-text">เลือกสัตว์เลี้ยงที่ต้องการฝากเลี้ยง</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="CaretakerId">ผู้ดูแล</label>
+                            <InputSelect @bind-Value="boarding.CaretakerId" class="form-control form-select" id="CaretakerId">
+                                <option value="">-- เลือกผู้ดูแล --</option>
+                                @foreach (var caretaker in caretakers)
+                                {
+                                        <option value="@caretaker.Id">@caretaker.FullName</option>
+                                }
+                            </InputSelect>
+                            <div class="hint-text">เลือกผู้ดูแลสัตว์เลี้ยง</div>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="StartDate">วันที่เริ่มฝาก</label>
+                            <InputDate @bind-Value="boarding.StartDate" class="form-control" id="StartDate" disabled="@isMonthly" @onchange="CalculateTotalCost" />
+                            <div class="hint-text">เลือกวันที่เริ่มฝากเลี้ยง</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="EndDate">วันที่สิ้นสุดฝาก</label>
+                            <InputDate @bind-Value="boarding.EndDate" class="form-control" id="EndDate" disabled="@isMonthly" @onchange="CalculateTotalCost" />
+                            <div class="hint-text">เลือกวันที่สิ้นสุดการฝากเลี้ยง</div>
+                        </div>
+                    </div>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label">จำนวนวัน</label>
+                            <input class="form-control" disabled value="@CalculateDays() วัน" />
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">ค่าบริการรวม</label>
+                            <input class="form-control" disabled value="@($"{(isMonthly ? 12000 : CalculateDays() * 500):N0} บาท")" />
+                            @if (isMonthly)
+                            {
+                                    <small class="text-muted">(เฉลี่ย @($"{12000 / 30:N2}") บาท/วัน)</small>
+                            }
+                            else
+                            {
+                                    <small class="text-muted">(@CalculateDays() วัน × 500 บาท)</small>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Boarding Status Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-list-check"></i>
+                        สถานะการฝากเลี้ยง
+                    </h3>
+
+                    <div class="form-group">
+                        <label class="form-label" for="Status">สถานะ</label>
+                        <InputSelect @bind-Value="boarding.Status" class="form-control form-select" id="Status" disabled>
+                            <option value="รอดำเนินการ" selected="@(boarding.Status == "รอดำเนินการ")">
+                                <span class="status-tag status-pending">รอดำเนินการ</span>
+                            </option>
+                            <option value="ยืนยัน" selected="@(boarding.Status == "ยืนยัน")">
+                                <span class="status-tag status-confirmed">ยืนยัน</span>
+                            </option>
+                            <option value="เสร็จสิ้น" selected="@(boarding.Status == "เสร็จสิ้น")">
+                                <span class="status-tag status-completed">เสร็จสิ้น</span>
+                            </option>
+                            <option value="ยกเลิก" selected="@(boarding.Status == "ยกเลิก")">
+                                <span class="status-tag status-cancelled">ยกเลิก</span>
+                            </option>
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="btn-group">
+                    <button class="btn btn-outline" type="button" @onclick="GoBack">
+                        <i class="bi bi-arrow-left"></i> ย้อนกลับ
+                    </button>
+
+                    @if (IsUserAdminOrStaff && boarding.Status == "รอดำเนินการ" && Id != 0)
+                    {
+                            <button class="btn btn-success" type="button" @onclick="ConfirmBoarding">
+                                <i class="bi bi-check-circle"></i> ยืนยันการฝากเลี้ยง
+                            </button>
+                    }
+
+                    <button class="btn btn-primary" type="submit" disabled="@(!IsValid)">
+                        <i class="bi bi-save"></i> บันทึกการฝากเลี้ยง
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Boarding boarding = new();
+    private List<Pet> pets = new();
+    private List<Caretaker> caretakers = new();
+    private bool isMonthly = false;
+    private bool IsUserAdminOrStaff = false;
+
+    private bool IsValid => boarding.PetId != 0 &&
+                          boarding.CaretakerId != 0 &&
+                          boarding.StartDate != default &&
+                          boarding.EndDate != default &&
+                          boarding.StartDate <= boarding.EndDate;
+
+    protected override async Task OnInitializedAsync()
+    {
+        pets = (await PetRepo.GetAllAsync()).ToList();
+        caretakers = (await CaretakerRepo.GetAllAsync()).ToList();
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        IsUserAdminOrStaff = user.IsInRole("Admin") || user.IsInRole("Staff");
+
+        if (Id != 0)
+        {
+            boarding = await BoardingRepo.GetAsync(Id) ?? new Boarding();
+            isMonthly = boarding.TotalCost == 12000;
+        }
+        else
+        {
+            boarding.StartDate = DateTime.Today;
+            boarding.EndDate = DateTime.Today.AddDays(1);
+            boarding.Status = "รอดำเนินการ";
+            CalculateTotalCost();
+        }
+    }
+
+    private void ChangeServiceType(bool monthly)
+    {
+        isMonthly = monthly;
+
+        if (monthly)
+        {
+            boarding.StartDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+            boarding.EndDate = boarding.StartDate.AddMonths(1).AddDays(-1);
+            boarding.TotalCost = 12000;
+        }
+        else
+        {
+            boarding.StartDate = DateTime.Today;
+            boarding.EndDate = DateTime.Today.AddDays(1);
+            CalculateTotalCost();
+        }
+    }
+
+    private int CalculateDays()
+    {
+        if (boarding.StartDate == default || boarding.EndDate == default || boarding.StartDate > boarding.EndDate)
+            return 0;
+
+        return (boarding.EndDate.Date - boarding.StartDate.Date).Days + 1;
+    }
+
+    private void CalculateTotalCost()
+    {
+        if (isMonthly)
+        {
+            boarding.TotalCost = 12000;
+            return;
+        }
+
+        if (boarding.StartDate == default || boarding.EndDate == default)
+        {
+            boarding.TotalCost = 0;
+            return;
+        }
+
+        if (boarding.StartDate > boarding.EndDate)
+        {
+            boarding.TotalCost = 0;
+            return;
+        }
+
+        var days = CalculateDays();
+        boarding.TotalCost = days * 500;
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (!IsValid) return;
+
+        if (Id == 0)
+        {
+            boarding.Status = "รอดำเนินการ";
+            await BoardingRepo.CreateAsync(boarding);
+        }
+        else
+        {
+            await BoardingRepo.UpdateAsync(boarding);
+        }
+
+        NavigationManager.NavigateTo("boardings");
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("boardings");
+    }
+
+    private async Task ConfirmBoarding()
+    {
+        if (Id == 0) return;
+
+        boarding.Status = "ยืนยัน";
+        await BoardingRepo.UpdateAsync(boarding);
+        NavigationManager.NavigateTo("boardings/history");
+    }
+}

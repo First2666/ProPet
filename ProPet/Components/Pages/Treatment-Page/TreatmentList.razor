@@ -1,0 +1,488 @@
+﻿@page "/treatments"
+
+@inject ITreatmentRepository TreatmentRepo
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .treatment-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .treatment-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+        .treatment-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+    .header-content h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: white;
+        margin: 0 0 0.5rem 0;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+        color: rgba(255,255,255,0.9);
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 300;
+    }
+
+    .btn-add {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-add:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+    .treatment-table {
+        width: 100%;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+        .treatment-table thead th {
+            background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            font-weight: 600;
+            text-align: left;
+            position: sticky;
+            top: 0;
+        }
+
+        .treatment-table tbody tr {
+            transition: var(--transition);
+        }
+
+            .treatment-table tbody tr:hover {
+                background-color: rgba(67, 97, 238, 0.05);
+                transform: translateX(5px);
+            }
+
+        .treatment-table td {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(67, 97, 238, 0.1);
+            vertical-align: middle;
+        }
+
+        .treatment-table tr:last-child td {
+            border-bottom: none;
+        }
+
+    .action-buttons {
+        display: flex;
+        gap: 0.75rem;
+    }
+
+    .btn-edit {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: var(--border-radius-sm);
+        font-weight: 600;
+        font-size: 0.85rem;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+    }
+
+        .btn-edit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(67, 97, 238, 0.3);
+        }
+
+    .btn-delete {
+        background: linear-gradient(135deg, var(--warning-color) 0%, #d91a73 100%);
+        color: white;
+        border: none;
+        padding: 0.5rem 1rem;
+        border-radius: var(--border-radius-sm);
+        font-weight: 600;
+        font-size: 0.85rem;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+    }
+
+        .btn-delete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(247, 37, 133, 0.3);
+        }
+
+    .loading-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .hologram-spinner {
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgba(67, 97, 238, 0.1);
+        border-top-color: var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem auto;
+        position: relative;
+    }
+
+        .hologram-spinner::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 3px solid rgba(67, 97, 238, 0.1);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+        }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .empty-icon {
+        font-size: 3.5rem;
+        color: rgba(67, 97, 238, 0.2);
+        margin-bottom: 1.5rem;
+    }
+
+    .empty-state h3 {
+        font-size: 1.5rem;
+        color: var(--dark-color);
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+    }
+
+    .empty-state p {
+        color: #6b7280;
+        margin-bottom: 1.5rem;
+        font-size: 1rem;
+    }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.75rem;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 1024px) {
+        .treatment-table {
+            display: block;
+            overflow-x: auto;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .treatment-container {
+            padding: 1rem;
+        }
+
+        .treatment-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        .btn-add {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .treatment-table thead {
+            display: none;
+        }
+
+        .treatment-table tbody tr {
+            display: block;
+            margin-bottom: 1rem;
+            border-radius: var(--border-radius-sm);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .treatment-table td {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid rgba(67, 97, 238, 0.1);
+        }
+
+            .treatment-table td::before {
+                content: attr(data-label);
+                font-weight: 600;
+                color: var(--primary-color);
+                margin-right: 1rem;
+            }
+
+        .action-buttons {
+            justify-content: flex-end;
+            width: 100%;
+        }
+    }
+</style>
+
+
+<div class="treatment-container">
+    <div class="treatment-header">
+        <div class="header-content">
+            <h1><i class="bi bi-heart-pulse me-2"></i>รายการการรักษา</h1>
+            <p class="subtitle">ระบบบริหารจัดการประวัติการรักษาสัตว์เลี้ยงทั้งหมด</p>
+        </div>
+        <button class="btn-add" @onclick="CreateNew">
+            <i class="bi bi-plus-circle me-2"></i> เพิ่มการรักษาใหม่
+        </button>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-state">
+            <div class="hologram-spinner"></div>
+            <p>กำลังโหลดข้อมูลการรักษา...</p>
+        </div>
+    }
+    else if (treatments.Count == 0)
+    {
+        <div class="empty-state">
+            <i class="bi bi-clipboard2-pulse empty-icon"></i>
+            <h3>ไม่มีข้อมูลการรักษา</h3>
+            <p>ยังไม่มีการบันทึกการรักษาในระบบ หรือไม่มีข้อมูลที่ตรงกับเงื่อนไขการค้นหา</p>
+            <button class="btn-primary" @onclick="CreateNew">
+                <i class="bi bi-plus-circle me-2"></i> เพิ่มการรักษาแรก
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="treatment-table">
+                <thead>
+                    <tr>
+                        <th>สัตว์เลี้ยง</th>
+                        <th>สัตวแพทย์</th>
+                        <th>วันที่รักษา</th>
+                        <th>วินิจฉัย</th>
+                        <th>ค่ารักษา</th>
+                        <th>การดำเนินการ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in treatments)
+                    {
+                        <tr>
+                            <td data-label="สัตว์เลี้ยง">
+                                <div class="fw-bold">@t.Pet?.Name</div>
+                                <div class="small text-muted">@t.Pet?.Owner?.FullName</div>
+                            </td>
+                            <td data-label="สัตวแพทย์">@t.Veterinarian?.FullName</td>
+                            <td data-label="วันที่รักษา">@t.TreatmentDate.ToString("dd/MM/yyyy")</td>
+                            <td data-label="วินิจฉัย">
+                                <div class="text-truncate" style="max-width: 200px;" title="@t.Diagnosis">
+                                    @t.Diagnosis
+                                </div>
+                            </td>
+                            <td data-label="ค่ารักษา" class="text-end">
+                                @t.TreatmentCost.ToString("N2") บาท
+                            </td>
+                            <td data-label="การดำเนินการ">
+                                <div class="action-buttons">
+                                    <button class="btn-edit" @onclick="@(() => Edit(t.Id))">
+                                        <i class="bi bi-pencil-square me-1"></i> แก้ไข
+                                    </button>
+                                    <button class="btn-delete" @onclick="@(() => Delete(t.Id))">
+                                        <i class="bi bi-trash me-1"></i> ลบ
+                                    </button>
+                                    
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Treatment> treatments = new();
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTreatments();
+    }
+
+    private async Task LoadTreatments()
+    {
+        try
+        {
+            isLoading = true;
+            StateHasChanged();
+
+            var allTreatments = await TreatmentRepo.GetAllAsync();
+            treatments = allTreatments
+                .OrderByDescending(t => t.TreatmentDate)
+                .ThenBy(t => t.Pet?.Name)
+                .ToList();
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private void CreateNew()
+    {
+        NavigationManager.NavigateTo("/treatmentupsert");
+    }
+
+    private void Edit(int id)
+    {
+        NavigationManager.NavigateTo($"/treatmentupsert/{id}");
+    }
+
+    private void ViewDetails(int id)
+    {
+        NavigationManager.NavigateTo($"/treatmentdetails/{id}");
+    }
+
+    private async Task Delete(int id)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm",
+            "คุณแน่ใจว่าจะลบการรักษารายการนี้หรือไม่?\nการกระทำนี้ไม่สามารถยกเลิกได้!");
+
+        if (confirmed)
+        {
+            try
+            {
+                await TreatmentRepo.DeleteAsync(id);
+                await LoadTreatments();
+
+                await JSRuntime.InvokeVoidAsync("alert", "ลบข้อมูลการรักษาสำเร็จแล้ว");
+            }
+            catch (Exception ex)
+            {
+                await JSRuntime.InvokeVoidAsync("alert", $"เกิดข้อผิดพลาดในการลบ: {ex.Message}");
+            }
+        }
+    }
+}

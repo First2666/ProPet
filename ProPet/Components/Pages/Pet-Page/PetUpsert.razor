@@ -1,0 +1,454 @@
+﻿@page "/pet/upsert"
+@page "/pet/upsert/{Id:int}"
+@using ProPet.Data
+@inject IPetRepository PetRepository
+@inject IOwnerRepository OwnerRepository
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    /* Main Container */
+    .upsert-container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    /* Header Section */
+    .detail-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+    }
+
+        .detail-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+    .header-content h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: white;
+        margin: 0 0 0.5rem 0;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+        color: rgba(255,255,255,0.9);
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 300;
+    }
+
+    /* Form Card */
+    .pet-detail-card {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        position: relative;
+        border: none;
+    }
+
+        .pet-detail-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color), var(--success-color));
+        }
+
+    .card-body {
+        padding: 2rem;
+    }
+
+    /* Form Grid Layout */
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    /* Form Elements */
+    .form-group {
+        margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 0.75rem;
+        color: var(--dark-color);
+        font-weight: 600;
+        font-size: 0.95rem;
+        display: flex;
+        align-items: center;
+    }
+
+    .form-icon {
+        margin-right: 0.75rem;
+        color: var(--primary-color);
+        font-size: 1.1rem;
+    }
+
+    .form-control, .form-select {
+        width: 100%;
+        padding: 0.85rem 1.25rem;
+        border: 1px solid rgba(67, 97, 238, 0.2);
+        border-radius: var(--border-radius-sm);
+        font-size: 1rem;
+        transition: var(--transition);
+        background: var(--hologram-effect);
+    }
+
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+            background: white;
+        }
+
+    /* Validation */
+    .validation-summary {
+        color: var(--warning-color);
+        background: rgba(247, 37, 133, 0.1);
+        padding: 1rem 1.25rem;
+        border-radius: var(--border-radius-sm);
+        margin-bottom: 1.5rem;
+        border-left: 4px solid var(--warning-color);
+    }
+
+    .validation-message {
+        color: var(--warning-color);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+        display: block;
+    }
+
+    /* Buttons */
+    .action-buttons {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .btn {
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        cursor: pointer;
+    }
+
+    .btn-save {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-save:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+        .btn-save:disabled {
+            background: #bdc3c7;
+            transform: none;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+    .btn-cancel {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid rgba(67, 97, 238, 0.2);
+    }
+
+        .btn-cancel:hover {
+            background: rgba(67, 97, 238, 0.05);
+            transform: translateY(-2px);
+        }
+
+    /* Loading State */
+    .loading-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .hologram-spinner {
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgba(67, 97, 238, 0.1);
+        border-top-color: var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem auto;
+        position: relative;
+    }
+
+        .hologram-spinner::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 3px solid rgba(67, 97, 238, 0.1);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+        }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 768px) {
+        .upsert-container {
+            padding: 1rem;
+        }
+
+        .detail-header {
+            padding: 1.5rem;
+        }
+
+        .card-body {
+            padding: 1.5rem;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .action-buttons {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="upsert-container">
+    <div class="detail-header">
+        <div class="header-content">
+            <h1><i class="bi bi-heart-pulse me-2"></i>@(Id == 0 ? "เพิ่มสัตว์เลี้ยงใหม่" : "แก้ไขข้อมูลสัตว์เลี้ยง")</h1>
+            <p class="subtitle">กรุณากรอกข้อมูลสัตว์เลี้ยงให้ครบถ้วน</p>
+        </div>
+    </div>
+
+    @if (IsLoading)
+    {
+        <div class="loading-state">
+            <div class="hologram-spinner"></div>
+            <p>กำลังโหลดข้อมูลสัตว์เลี้ยง...</p>
+        </div>
+    }
+    else
+    {
+        <div class="pet-detail-card">
+            <div class="card-body">
+                <EditForm Model="pet" OnValidSubmit="HandleValidSubmit">
+                    <DataAnnotationsValidator />
+                    <ValidationSummary class="validation-summary" />
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="name" class="form-label">
+                                <i class="bi bi-paw form-icon"></i> ชื่อสัตว์เลี้ยง
+                            </label>
+                            <InputText id="name" class="form-control" @bind-Value="pet.Name" placeholder="เช่น: บราวน์, มีมี่" />
+                            <ValidationMessage For="@(() => pet.Name)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="species" class="form-label">
+                                <i class="bi bi-bug form-icon"></i> ชนิด
+                            </label>
+                            <InputText id="species" class="form-control" @bind-Value="pet.Species" placeholder="เช่น: สุนัข, แมว, กระต่าย" />
+                            <ValidationMessage For="@(() => pet.Species)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="breed" class="form-label">
+                                <i class="bi bi-diagram-3 form-icon"></i> สายพันธุ์
+                            </label>
+                            <InputText id="breed" class="form-control" @bind-Value="pet.Breed" placeholder="เช่น: ชิวาว่า, เปอร์เซีย" />
+                            <ValidationMessage For="@(() => pet.Breed)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="weight" class="form-label">
+                                <i class="bi bi-speedometer2 form-icon"></i> น้ำหนัก (กก.)
+                            </label>
+                            <InputNumber id="weight" class="form-control" @bind-Value="pet.Weight" step="0.1" min="0" placeholder="เช่น: 3.5" />
+                            <ValidationMessage For="@(() => pet.Weight)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="gender" class="form-label">
+                                <i class="bi bi-gender-ambiguous form-icon"></i> เพศ
+                            </label>
+                            <InputSelect id="gender" class="form-select" @bind-Value="pet.Gender">
+                                <option value="">-- เลือกเพศ --</option>
+                                <option value="Male">เพศผู้</option>
+                                <option value="Female">เพศเมีย</option>
+                            </InputSelect>
+                            <ValidationMessage For="@(() => pet.Gender)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="birthDate" class="form-label">
+                                <i class="bi bi-calendar-date form-icon"></i> วันเกิด
+                            </label>
+                            <InputDate id="birthDate" class="form-control" @bind-Value="pet.BirthDate" />
+                            <ValidationMessage For="@(() => pet.BirthDate)" class="validation-message" />
+                        </div>
+
+                        <div class="form-group">
+                            <label for="owner" class="form-label">
+                                <i class="bi bi-person form-icon"></i> เจ้าของ
+                            </label>
+                            <InputSelect id="owner" class="form-select" @bind-Value="pet.OwnerId">
+                                <option value="0" disabled>-- เลือกเจ้าของ --</option>
+                                @foreach (var owner in owners)
+                                {
+                                    <option value="@owner.Id">@owner.FullName</option>
+                                }
+                            </InputSelect>
+                            <ValidationMessage For="@(() => pet.OwnerId)" class="validation-message" />
+                        </div>
+                    </div>
+
+                    <div class="action-buttons">
+                        <button type="button" class="btn btn-cancel" @onclick="Cancel">
+                            <i class="bi bi-x-circle"></i> ยกเลิก
+                        </button>
+                        <button type="submit" class="btn btn-save" disabled="@IsProcessing">
+                            <i class="bi bi-check-circle"></i> @(IsProcessing ? "กำลังประมวลผล..." : "บันทึกข้อมูล")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; } = 0;
+
+    private Pet pet = new Pet();
+    private List<Owner> owners = new List<Owner>();
+    private bool IsLoading = true;
+    private bool IsProcessing = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        owners = (await OwnerRepository.GetAllOwnersAsync()).ToList();
+
+        if (Id > 0)
+        {
+            pet = await PetRepository.GetPetByIdAsync(Id);
+        }
+        else
+        {
+            pet.BirthDate = DateTime.Today;
+        }
+
+        IsLoading = false;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        IsProcessing = true;
+
+        if (Id == 0)
+        {
+            await PetRepository.CreatePetAsync(pet);
+            await JSRuntime.InvokeVoidAsync("alert", "เพิ่มข้อมูลสัตว์เลี้ยงสำเร็จ");
+        }
+        else
+        {
+            await PetRepository.UpdatePetAsync(pet);
+            await JSRuntime.InvokeVoidAsync("alert", "แก้ไขข้อมูลสัตว์เลี้ยงสำเร็จ");
+        }
+
+        IsProcessing = false;
+        NavigationManager.NavigateTo("pet");
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo("pet");
+    }
+}

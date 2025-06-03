@@ -1,0 +1,421 @@
+﻿@page "/"
+@using System.Globalization
+@inject NavigationManager Navigation
+<PageTitle>ProPet Clinic</PageTitle>
+@inject AuthenticationStateProvider _AuthenticationStateProvider
+
+<style>
+    :root {
+        --primary-blue: #4a89dc;
+        --light-blue: #e6f2ff;
+        --soft-blue: #f5f9ff;
+        --dark-blue: #2a5ea2;
+        --accent-blue: #6bb9f0;
+    }
+
+    body {
+        background: var(--soft-blue);
+        font-family: 'Segoe UI', 'Open Sans', sans-serif;
+        margin: 0;
+        padding: 0;
+        color: #333;
+    }
+
+    .container {
+        max-width: 1200px;
+        padding: 0 20px;
+    }
+
+    /* Hero Section */
+    .hero {
+        position: relative;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 15px 30px rgba(42, 94, 162, 0.15);
+        height: 400px;
+        margin: 2rem 0 3rem;
+        cursor: pointer;
+        transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
+    }
+
+        .hero:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(42, 94, 162, 0.2);
+        }
+
+        .hero img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            filter: brightness(0.8) saturate(1.2);
+            transition: transform 1s ease;
+        }
+
+        .hero:hover img {
+            transform: scale(1.05);
+        }
+
+    .hero-overlay {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: linear-gradient(to bottom, rgba(42, 94, 162, 0.2), rgba(42, 94, 162, 0.6));
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        padding: 2rem;
+    }
+
+    .hero-title {
+        color: white;
+        font-size: 3.5rem;
+        font-weight: 800;
+        margin-bottom: 0.5rem;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+        letter-spacing: 1px;
+    }
+
+    .hero-subtitle {
+        color: white;
+        font-size: 1.5rem;
+        font-weight: 400;
+        max-width: 700px;
+        text-shadow: 0 1px 5px rgba(0, 0, 0, 0.3);
+    }
+
+    /* Services Section */
+    .services-header {
+        text-align: center;
+        margin-bottom: 3rem;
+    }
+
+    .services-title {
+        color: var(--primary-blue);
+        font-size: 2.2rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+        position: relative;
+        display: inline-block;
+    }
+
+        .services-title:after {
+            content: '';
+            position: absolute;
+            width: 60px;
+            height: 3px;
+            background: var(--accent-blue);
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+    .services-subtitle {
+        color: #666;
+        font-size: 1.1rem;
+    }
+
+    /* Service Cards */
+    .service-card {
+        background: white;
+        border-radius: 15px;
+        padding: 2rem;
+        height: 100%;
+        transition: all 0.3s ease;
+        box-shadow: 0 5px 15px rgba(74, 137, 220, 0.1);
+        border: 1px solid rgba(74, 137, 220, 0.1);
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .service-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 15px 30px rgba(74, 137, 220, 0.2);
+        }
+
+        .service-card:before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 5px;
+            background: var(--primary-blue);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .service-card:hover:before {
+            transform: scaleX(1);
+        }
+
+    .service-icon {
+        width: 70px;
+        height: 70px;
+        background: var(--light-blue);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 1.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .service-card:hover .service-icon {
+        background: var(--primary-blue);
+        transform: rotate(10deg) scale(1.1);
+    }
+
+    .service-icon i {
+        font-size: 2rem;
+        color: var(--primary-blue);
+        transition: all 0.3s ease;
+    }
+
+    .service-card:hover .service-icon i {
+        color: white;
+    }
+
+    .service-title {
+        color: var(--dark-blue);
+        font-size: 1.4rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+        text-align: center;
+    }
+
+    .service-description {
+        color: #666;
+        text-align: center;
+        line-height: 1.6;
+        font-size: 1rem;
+    }
+
+    /* CTA Section */
+    .cta-section {
+        background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
+        border-radius: 15px;
+        padding: 3rem 2rem;
+        margin: 4rem 0;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .cta-section:before {
+            content: '';
+            position: absolute;
+            top: -50px;
+            right: -50px;
+            width: 200px;
+            height: 200px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+        }
+
+        .cta-section:after {
+            content: '';
+            position: absolute;
+            bottom: -80px;
+            left: -80px;
+            width: 250px;
+            height: 250px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+        }
+
+    .cta-title {
+        color: white;
+        font-size: 2rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+        position: relative;
+        z-index: 1;
+    }
+
+    .cta-subtitle {
+        color: rgba(255, 255, 255, 0.9);
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+        position: relative;
+        z-index: 1;
+        max-width: 700px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .cta-buttons {
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+        position: relative;
+        z-index: 1;
+    }
+
+    .btn-cta {
+        background: white;
+        color: var(--primary-blue);
+        border: none;
+        border-radius: 50px;
+        padding: 0.8rem 2rem;
+        font-weight: 600;
+        font-size: 1rem;
+        transition: all 0.3s ease;
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        min-width: 200px;
+    }
+
+        .btn-cta:hover {
+            background: var(--light-blue);
+            transform: translateY(-3px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+        }
+
+    .btn-cta-outline {
+        background: transparent;
+        color: white;
+        border: 2px solid white;
+    }
+
+       
+
+    /* Responsive Adjustments */
+    @@media (max-width: 768px) {
+        .hero {
+            height: 300px;
+        }
+
+        .hero-title {
+            font-size: 2.5rem;
+        }
+
+        .hero-subtitle {
+            font-size: 1.2rem;
+        }
+
+        .service-card {
+            padding: 1.5rem;
+        }
+
+        .cta-section {
+            padding: 2rem 1rem;
+        }
+
+        .cta-buttons {
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .btn-cta {
+            width: 100%;
+        }
+    }
+</style>
+
+<div class="container mt-4">
+
+    <!-- Hero Section -->
+  @*   <div class="hero" role="banner" aria-label="ProPet Clinic Banner" @onclick="@(() => NavigateTo('/about'))">
+        <img src="https://cdn.pixabay.com/photo/2017/09/25/13/12/dog-2785074_1280.jpg" alt="Happy dog at veterinary clinic" />
+        <div class="hero-overlay">
+            <h1 class="hero-title">ProPet Clinic</h1>
+            <p class="hero-subtitle">บริการดูแลสัตว์เลี้ยงครบวงจรด้วยความรักและความเชี่ยวชาญ</p>
+        </div>
+    </div *@
+
+    <!-- Services Section -->
+    <div class="services-header">
+        <h2 class="services-title">บริการของเรา</h2>
+        <p class="services-subtitle">ทุกความต้องการของสัตว์เลี้ยงคุณ เราใส่ใจทุกรายละเอียด</p>
+    </div>
+
+    <!-- Services Grid -->
+    <div class="row g-4">
+        @foreach (var service in services)
+        {
+            <div class="col-md-6 col-lg-3">
+                <div class="service-card"
+                     tabindex="0"
+                     role="article"
+                     aria-label="@service.Title"
+                     @onclick="@(() => NavigateTo(service.Link))"
+                     @onkeypress="@(e => { if (e.Key == "Enter") NavigateTo(service.Link); })">
+                    <div class="service-icon">
+                        <i class="@service.Icon"></i>
+                    </div>
+                    <h3 class="service-title">@service.Title</h3>
+                    <p class="service-description">@service.Description</p>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- CTA Section -->
+    <div class="cta-section">
+        <h3 class="cta-title">เริ่มต้นดูแลสัตว์เลี้ยงของคุณวันนี้</h3>
+        <p class="cta-subtitle">ระบบจัดการสัตว์เลี้ยงที่ครบวงจรที่สุด พร้อมให้บริการทุกที่ทุกเวลา</p>
+        <div class="cta-buttons">
+            <a href="pet" class="btn btn-cta">
+                <i class="bi bi-paw me-2"></i> จัดการสัตว์เลี้ยง
+            </a>
+            <a href="owner" class="btn btn-cta btn-cta-outline">
+                <i class="bi bi-person-vcard me-2"></i> จัดการเจ้าของ
+            </a>
+        </div>
+    </div>
+</div>
+
+@code {
+    private List<ServiceModel> services = new()
+    {
+      new ServiceModel {
+    Icon = "bi bi-clipboard-heart",
+    Title = "รักษาพยาบาล",
+    Description = "บริการตรวจวินิจฉัยและรักษาสัตว์เลี้ยง โดยทีมสัตวแพทย์ผู้เชี่ยวชาญ ใส่ใจทุกขั้นตอน",
+    Link = "appointments"
+},
+new ServiceModel {
+    Icon = "bi bi-house-heart",
+    Title = "การฝากเลี้ยง",
+    Description = "บริการรับฝากสัตว์เลี้ยงพร้อมการดูแลอย่างอบอุ่น ปลอดภัย เสมือนอยู่บ้าน",
+    Link = "boardings"
+},
+new ServiceModel {
+    Icon = "bi bi-calendar-event",
+    Title = "ประวัติการใช้บริการ",
+    Description = "ตรวจสอบประวัติการเข้ารับบริการต่าง ๆ ของสัตว์เลี้ยงได้อย่างสะดวกและครบถ้วน",
+    Link = "boardings/history"
+},
+new ServiceModel {
+    Icon = "bi bi-calendar-check",
+    Title = "ประวัติการนัดหมาย",
+    Description = "ติดตามและตรวจสอบประวัติการนัดหมายที่ผ่านมาได้อย่างง่ายดาย",
+    Link = "appointments/history"
+}
+
+    };
+
+    public class ServiceModel
+    {
+        public string Icon { get; set; }
+        public string Title { get; set; }
+        public string Description { get; set; }
+        public string Link { get; set; }
+    }
+
+    private void NavigateTo(string url)
+    {
+        if (!string.IsNullOrEmpty(url))
+        {
+            Navigation.NavigateTo(url);
+        }
+    }
+
+
+}

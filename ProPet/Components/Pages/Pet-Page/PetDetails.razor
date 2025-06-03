@@ -1,0 +1,613 @@
+﻿@page "/pet/details/{Id:int}"
+@using Microsoft.AspNetCore.Authorization
+@using ProPet.Data
+@inject IPetRepository PetRepository
+@inject NavigationManager NavigationManager
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .pet-detail-container {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .detail-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+    }
+
+        .detail-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+    .header-content h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: white;
+        margin: 0 0 0.5rem 0;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+        color: rgba(255,255,255,0.9);
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 300;
+    }
+
+    .pet-detail-card {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        max-width: 800px;
+        margin: 0 auto;
+        position: relative;
+        border: none;
+    }
+
+        .pet-detail-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color), var(--success-color));
+        }
+
+    .pet-avatar {
+        width: 120px;
+        height: 120px;
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        border-radius: 50%;
+        margin: -60px auto 1rem auto;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-size: 3rem;
+        box-shadow: var(--neon-glow);
+        border: 3px solid white;
+        position: relative;
+        z-index: 2;
+    }
+
+        .pet-avatar::after {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border-radius: 50%;
+            border: 2px solid var(--accent-color);
+            animation: ripple 2s infinite ease-out;
+            z-index: -1;
+        }
+
+    .pet-name {
+        font-size: 1.75rem;
+        font-weight: 700;
+        color: var(--dark-color);
+        text-align: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .pet-species {
+        display: inline-block;
+        background: linear-gradient(135deg, var(--accent-color) 0%, var(--success-color) 100%);
+        color: white;
+        padding: 0.5rem 1.5rem;
+        border-radius: 50px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-bottom: 1.5rem;
+    }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 1rem;
+        padding: 0 2rem 2rem 2rem;
+    }
+
+    .detail-item {
+        background: var(--hologram-effect);
+        border-radius: var(--border-radius-sm);
+        padding: 1rem;
+        transition: var(--transition);
+        border: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+        .detail-item:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--neon-glow);
+            background: linear-gradient(135deg, rgba(72, 149, 239, 0.2) 0%, rgba(76, 201, 240, 0.15) 100%);
+        }
+
+    .detail-icon {
+        width: 40px;
+        height: 40px;
+        background: rgba(67, 97, 238, 0.1);
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--primary-color);
+        font-size: 1.25rem;
+        margin-bottom: 0.5rem;
+    }
+
+    .detail-label {
+        font-size: 0.75rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-weight: 600;
+        margin-bottom: 0.25rem;
+    }
+
+    .detail-value {
+        font-size: 1rem;
+        color: var(--dark-color);
+        font-weight: 500;
+        margin: 0;
+    }
+
+    .action-buttons {
+        display: flex;
+        justify-content: space-between;
+        padding: 1.5rem 2rem;
+        background: #f9fafb;
+        border-top: 1px solid #e5e7eb;
+    }
+
+    .btn-back, .btn-edit {
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 500;
+        font-size: 0.95rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+    }
+
+    .btn-back {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid #e5e7eb;
+    }
+
+        .btn-back:hover {
+            background: #f3f4f6;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+
+    .btn-edit {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-edit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+    /* Loading State */
+    .loading-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .hologram-spinner {
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgba(67, 97, 238, 0.1);
+        border-top-color: var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem auto;
+        position: relative;
+    }
+
+        .hologram-spinner::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 3px solid rgba(67, 97, 238, 0.1);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+        }
+
+    /* Modal */
+    .futuristic-modal {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0,0,0,0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        backdrop-filter: blur(5px);
+    }
+
+    .modal-content {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--neon-glow);
+        overflow: hidden;
+        width: 90%;
+        max-width: 500px;
+        animation: modalAppear 0.3s ease-out;
+    }
+
+    .modal-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 1.25rem 1.5rem;
+        position: relative;
+    }
+
+        .modal-header::after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
+        }
+
+    .modal-title {
+        font-weight: 600;
+        font-size: 1.25rem;
+    }
+
+    .modal-body {
+        padding: 1.5rem;
+        font-size: 1rem;
+        color: var(--dark-color);
+    }
+
+    .modal-footer {
+        padding: 1rem 1.5rem;
+        background: #f9fafb;
+        border-top: 1px solid #e5e7eb;
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+    }
+
+    .modal-btn {
+        padding: 0.6rem 1.25rem;
+        border-radius: var(--border-radius-sm);
+        font-weight: 500;
+        transition: var(--transition);
+    }
+
+    .btn-cancel {
+        background: white;
+        color: #6b7280;
+        border: 1px solid #e5e7eb;
+    }
+
+        .btn-cancel:hover {
+            background: #f3f4f6;
+        }
+
+    .btn-confirm {
+        background: var(--primary-color);
+        color: white;
+        border: none;
+    }
+
+        .btn-confirm:hover {
+            background: var(--secondary-color);
+            box-shadow: 0 2px 10px rgba(67, 97, 238, 0.3);
+        }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@keyframes ripple {
+        0% {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        100% {
+            transform: scale(1.5);
+            opacity: 0;
+        }
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@keyframes modalAppear {
+        from {
+            transform: translateY(20px);
+            opacity: 0;
+        }
+
+        to {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    /* Responsive */
+    @@media (max-width: 768px) {
+        .pet-detail-container {
+            padding: 1rem;
+        }
+
+        .detail-header {
+            padding: 1.5rem;
+        }
+
+        .detail-grid {
+            grid-template-columns: 1fr;
+            padding: 0 1rem 1.5rem 1rem;
+        }
+
+        .action-buttons {
+            flex-direction: column;
+            gap: 1rem;
+            padding: 1.5rem 1rem;
+        }
+
+        .btn-back, .btn-edit {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+
+</style>
+
+<div class="pet-detail-container">
+    <div class="detail-header">
+        <div class="header-content">
+            <h1><i class="bi bi-heart-pulse me-2"></i>ข้อมูลสัตว์เลี้ยง</h1>
+            <p class="subtitle">ระบบบริหารจัดการข้อมูลสัตว์เลี้ยงขั้นสูง</p>
+        </div>
+    </div>
+
+    @if (pet == null)
+    {
+        <div class="loading-state">
+            <div class="hologram-spinner"></div>
+            <p>กำลังโหลดข้อมูลสัตว์เลี้ยง...</p>
+        </div>
+    }
+    else
+    {
+        <div class="pet-detail-card">
+            <div class="pet-avatar">
+                @if (pet.Species == "Dog")
+                {
+                    <i class="bi bi-emoji-heart-eyes"></i>
+                }
+                else if (pet.Species == "Cat")
+                {
+                    <i class="bi bi-emoji-smile"></i>
+                }
+                else
+                {
+                    <i class="bi bi-heart-fill"></i>
+                }
+            </div>
+
+            <div style="text-align: center;">
+                <h2 class="pet-name">@pet.Name</h2>
+                <span class="pet-species">@pet.Species</span>
+            </div>
+
+            <div class="detail-grid">
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-bookmark-heart"></i>
+                    </div>
+                    <p class="detail-label">พันธุ์</p>
+                    <p class="detail-value">@pet.Breed</p>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-gender-ambiguous"></i>
+                    </div>
+                    <p class="detail-label">เพศ</p>
+                    <p class="detail-value">@pet.Gender</p>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-speedometer2"></i>
+                    </div>
+                    <p class="detail-label">น้ำหนัก</p>
+                    <p class="detail-value">@pet.Weight kg</p>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-calendar3"></i>
+                    </div>
+                    <p class="detail-label">วันเกิด</p>
+                    <p class="detail-value">@pet.BirthDate.ToShortDateString()</p>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-person-badge"></i>
+                    </div>
+                    <p class="detail-label">เจ้าของ</p>
+                    <p class="detail-value">@pet.Owner?.FullName</p>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-icon">
+                        <i class="bi bi-qr-code"></i>
+                    </div>
+                    <p class="detail-label">รหัสสัตว์เลี้ยง</p>
+                    <p class="detail-value">@pet.Id.ToString("PET-0000")</p>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn-back" @onclick="ShowBackConfirm">
+                    <i class="bi bi-arrow-left me-2"></i> กลับไปหน้ารายการ
+                </button>
+                <button class="btn-edit" @onclick="ShowEditConfirm">
+                    <i class="bi bi-pencil-square me-2"></i> แก้ไขข้อมูล
+                </button>
+            </div>
+        </div>
+    }
+</div>
+
+@if (showModal)
+{
+    <div class="futuristic-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title">@modalTitle</h3>
+            </div>
+            <div class="modal-body">
+                <p>@modalMessage</p>
+            </div>
+            <div class="modal-footer">
+                <button class="modal-btn btn-cancel" @onclick="CloseModal">
+                    ยกเลิก
+                </button>
+                <button class="modal-btn btn-confirm" @onclick="ConfirmAction">
+                    ตกลง
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Pet pet;
+
+    private bool showModal = false;
+    private string modalTitle;
+    private string modalMessage;
+    private Action modalConfirmedAction;
+
+    protected override async Task OnInitializedAsync()
+    {
+        pet = await PetRepository.GetPetByIdAsync(Id);
+    }
+
+    private void ShowBackConfirm()
+    {
+        modalTitle = "ยืนยันการกลับไปหน้ารายการ";
+        modalMessage = "คุณแน่ใจหรือไม่ว่าต้องการกลับไปหน้ารายการสัตว์เลี้ยง?";
+        modalConfirmedAction = BackToList;
+        showModal = true;
+    }
+
+    private void ShowEditConfirm()
+    {
+        modalTitle = "ยืนยันการแก้ไขข้อมูล";
+        modalMessage = "คุณต้องการแก้ไขข้อมูลสัตว์เลี้ยงนี้หรือไม่?";
+        modalConfirmedAction = () => EditPet(pet.Id);
+        showModal = true;
+    }
+
+    private void CloseModal()
+    {
+        showModal = false;
+        modalConfirmedAction = null;
+    }
+
+    private void ConfirmAction()
+    {
+        modalConfirmedAction?.Invoke();
+        CloseModal();
+    }
+
+    private void BackToList()
+    {
+        NavigationManager.NavigateTo("pet");
+    }
+
+    private void EditPet(int id)
+    {
+        NavigationManager.NavigateTo($"pet/upsert/{id}");
+    }
+}

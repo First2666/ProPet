@@ -1,0 +1,163 @@
+﻿@page "/veterinarians/upsert"
+@page "/veterinarians/upsert/{Id:int}"
+@using ProPet.Data
+
+@inject IVeterinarianRepository VetRepo
+@inject IDepartmentRepository DepartmentRepo
+@inject NavigationManager NavigationManager
+
+<h3 class="text-center mt-4 mb-4 text-primary fw-bold">
+    @(Id == 0 ? "เพิ่มข้อมูลสัตวแพทย์" : "แก้ไขข้อมูลสัตวแพทย์")
+</h3>
+
+@if (isLoading)
+{
+    <div class="text-center mt-5">
+        <div class="spinner-border text-primary spinner-lg" role="status">
+            <span class="visually-hidden">กำลังโหลด...</span>
+        </div>
+    </div>
+}
+else
+{
+    <EditForm Model="veterinarian" OnValidSubmit="HandleSubmit" class="form-container shadow-sm p-4 rounded">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="text-danger mb-3" />
+
+        <div class="form-floating mb-4">
+            <InputText @bind-Value="veterinarian.FullName" class="form-control input-blue" id="FullName" placeholder="ชื่อ-นามสกุล" />
+            <label for="FullName" class="label-blue">ชื่อ-นามสกุล</label>
+            <ValidationMessage For="@(() => veterinarian.FullName)" class="text-danger" />
+        </div>
+
+        <div class="form-floating mb-4">
+            <InputText @bind-Value="veterinarian.PhoneNumber" class="form-control input-blue" id="PhoneNumber" placeholder="เบอร์โทรศัพท์" />
+            <label for="PhoneNumber" class="label-blue">เบอร์โทรศัพท์</label>
+            <ValidationMessage For="@(() => veterinarian.PhoneNumber)" class="text-danger" />
+        </div>
+
+        <div class="form-floating mb-4">
+            <InputSelect @bind-Value="veterinarian.DepartmentId" class="form-select input-blue" id="Department">
+                <option value="0" disabled>-- เลือกแผนก --</option>
+                @foreach (var dept in departments)
+                {
+                    <option value="@dept.Id">@dept.Name</option>
+                }
+            </InputSelect>
+            <label for="Department" class="label-blue">แผนก</label>
+            <ValidationMessage For="@(() => veterinarian.DepartmentId)" class="text-danger" />
+        </div>
+
+        <div class="d-flex gap-3 justify-content-center mt-4">
+            <button class="btn btn-primary btn-lg btn-save" type="submit">
+                บันทึก
+            </button>
+            <button class="btn btn-outline-secondary btn-lg btn-back" type="button" @onclick="GoBack">
+                ย้อนกลับ
+            </button>
+        </div>
+    </EditForm>
+}
+
+<style>
+    h3.text-primary {
+        letter-spacing: 0.07em;
+    }
+
+    .form-container {
+        max-width: 480px;
+        margin: 0 auto;
+        background: #f8fbff;
+        border: 1px solid #cde4ff;
+    }
+
+    /* กำหนดสีและสไตล์ให้ input และ select */
+    .input-blue {
+        border: 1.5px solid #3a86ff;
+        background-color: #ffffffcc;
+        transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+        .input-blue:focus {
+            border-color: #0057d9;
+            box-shadow: 0 0 6px #0057d9aa;
+        }
+
+    /* สีของ label */
+    .label-blue {
+        color: #3a86ff;
+        font-weight: 600;
+    }
+
+    /* ปุ่มบันทึก */
+    .btn-save {
+        min-width: 110px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        box-shadow: 0 5px 12px rgb(58 134 255 / 0.4);
+        transition: background-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+        .btn-save:hover {
+            background-color: #0057d9;
+            box-shadow: 0 8px 24px rgb(0 87 217 / 0.6);
+        }
+
+    /* ปุ่มย้อนกลับ */
+    .btn-back {
+        min-width: 110px;
+        font-weight: 600;
+        color: #3a86ff;
+        border-color: #3a86ff;
+        transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+        .btn-back:hover {
+            background-color: #3a86ff;
+            color: white;
+            border-color: #3a86ff;
+        }
+
+    .spinner-lg {
+        width: 4rem;
+        height: 4rem;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Veterinarian veterinarian = new();
+    private List<Department> departments = new();
+    private bool isLoading = true;
+
+    // เมื่อเพจโหลด ให้ดึงข้อมูลแผนกทั้งหมดมา และถ้าแก้ไข ให้โหลดข้อมูลสัตวแพทย์ด้วย
+    protected override async Task OnInitializedAsync()
+    {
+        departments = (await DepartmentRepo.GetAllAsync()).ToList();
+
+        if (Id != 0)
+        {
+            veterinarian = await VetRepo.GetAsync(Id) ?? new Veterinarian();
+        }
+        isLoading = false;
+    }
+
+    // ฟังก์ชันบันทึกข้อมูล เมื่อกด Submit form
+    private async Task HandleSubmit()
+    {
+        if (Id == 0)
+            await VetRepo.CreateAsync(veterinarian);
+        else
+            await VetRepo.UpdateAsync(veterinarian);
+
+        NavigationManager.NavigateTo("veterinarians");
+    }
+
+    // กลับไปหน้ารายการสัตวแพทย์
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("veterinarians");
+    }
+}

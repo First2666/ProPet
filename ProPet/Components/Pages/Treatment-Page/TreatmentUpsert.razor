@@ -1,0 +1,192 @@
+﻿@page "/treatmentupsert"
+@page "/treatmentupsert/{Id:int}"
+
+@using ProPet.Data
+@inject ITreatmentRepository TreatmentRepo
+@inject IPetRepository PetRepo
+@inject IVeterinarianRepository VetRepo
+@inject IAppointmentRepository AppointmentRepo
+@inject NavigationManager NavigationManager
+
+<h3>@(Id == 0 ? "เพิ่มข้อมูลการรักษา" : "แก้ไขข้อมูลการรักษา")</h3>
+
+@if (isLoading)
+{
+    <p><em>กำลังโหลดข้อมูล...</em></p>
+}
+else
+{
+    <EditForm Model="treatment" OnValidSubmit="HandleValidSubmit">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <div class="mb-3">
+            <label class="form-label">เลือกสัตว์เลี้ยง</label>
+            <InputSelect @bind-Value="treatment.PetId" class="form-select" @onchange="OnPetChanged">
+                <option value="">-- กรุณาเลือกสัตว์เลี้ยง --</option>
+                @foreach (var pet in petsWithConfirmedAppointments)
+                {
+                    <option value="@pet.Id">@pet.Name (เจ้าของ: @pet.Owner.FullName)</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => treatment.PetId)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">เลือกสัตวแพทย์</label>
+            <InputSelect @bind-Value="treatment.VeterinarianId" class="form-select">
+                <option value="">-- กรุณาเลือกสัตวแพทย์ --</option>
+                @foreach (var vet in veterinarians)
+                {
+                    <option value="@vet.Id">@vet.FullName</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="@(() => treatment.VeterinarianId)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">วันที่รักษา</label>
+            <InputDate @bind-Value="treatment.TreatmentDate" class="form-control" />
+            <ValidationMessage For="@(() => treatment.TreatmentDate)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">วินิจฉัย</label>
+            <InputTextArea @bind-Value="treatment.Diagnosis" class="form-control" rows="3" />
+            <ValidationMessage For="@(() => treatment.Diagnosis)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">คำสั่งยา</label>
+            <InputTextArea @bind-Value="treatment.Prescription" class="form-control" rows="3" />
+            <ValidationMessage For="@(() => treatment.Prescription)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">หมายเหตุ</label>
+            <InputTextArea @bind-Value="treatment.Notes" class="form-control" rows="3" />
+            <ValidationMessage For="@(() => treatment.Notes)" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">ค่ารักษา (บาท)</label>
+            <InputNumber @bind-Value="treatment.TreatmentCost" class="form-control" step="0.01" />
+            <ValidationMessage For="@(() => treatment.TreatmentCost)" />
+        </div>
+
+        <div class="mt-4">
+            <button type="submit" class="btn btn-primary">บันทึก</button>
+            <button type="button" class="btn btn-secondary ms-2" @onclick="Cancel">ยกเลิก</button>
+        </div>
+    </EditForm>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Treatment treatment = new();
+    private List<Pet> pets = new();
+    private List<Pet> petsWithConfirmedAppointments = new();
+    private List<Veterinarian> veterinarians = new();
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            pets = (await PetRepo.GetAllAsync()).ToList();
+            veterinarians = (await VetRepo.GetAllAsync()).ToList();
+
+            // Load only pets with confirmed appointments
+            var allAppointments = await AppointmentRepo.GetAllAsync();
+            var confirmedAppointments = allAppointments
+                .Where(a => a.Status == "ยืนยัน")
+                .ToList();
+
+            var petIdsWithConfirmedAppointments = confirmedAppointments
+                .Select(a => a.PetId)
+                .Distinct()
+                .ToList();
+
+            petsWithConfirmedAppointments = pets
+                .Where(p => petIdsWithConfirmedAppointments.Contains(p.Id))
+                .ToList();
+
+            if (Id != 0)
+            {
+                var existing = await TreatmentRepo.GetAsync(Id);
+                if (existing != null)
+                {
+                    treatment = existing;
+                }
+            }
+            else
+            {
+                treatment.TreatmentDate = DateTime.Now;
+                treatment.TreatmentCost = 0; // Set default value
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error loading data: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        try
+        {
+            if (Id == 0)
+            {
+                await TreatmentRepo.CreateAsync(treatment);
+            }
+            else
+            {
+                await TreatmentRepo.UpdateAsync(treatment);
+            }
+            NavigationManager.NavigateTo("treatments");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error saving treatment: {ex.Message}");
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo("treatments");
+    }
+
+    [Parameter]
+    public int? AppointmentId { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AppointmentId.HasValue)
+        {
+            try
+            {
+                var appointment = await AppointmentRepo.GetAsync(AppointmentId.Value);
+                if (appointment != null && appointment.Status == "ยืนยัน")
+                {
+                    treatment.PetId = appointment.PetId;
+                    treatment.VeterinarianId = appointment.VeterinarianId;
+                    treatment.TreatmentDate = appointment.AppointmentDate;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error loading appointment data: {ex.Message}");
+            }
+        }
+    }
+
+    private void OnPetChanged(ChangeEventArgs e)
+    {
+        // Optional: Add logic to handle pet selection change
+    }
+}

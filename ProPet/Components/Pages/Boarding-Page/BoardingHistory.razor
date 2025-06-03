@@ -1,0 +1,587 @@
+﻿@page "/boardings/history"
+@using ProPet.Data
+@inject IBoardingRepository BoardingRepo
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JSRuntime
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .history-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .history-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+        .history-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+    .header-content h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: white;
+        margin: 0 0 0.5rem 0;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+        color: rgba(255,255,255,0.9);
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 300;
+    }
+
+    .btn-back {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-back:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+    .history-table {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        border: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .table-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+    }
+
+        .table-header th {
+            padding: 1rem;
+            font-weight: 600;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+    .table-body td {
+        padding: 1rem;
+        text-align: center;
+        vertical-align: middle;
+        border-top: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .badge {
+        padding: 0.5rem 1rem;
+        border-radius: 50px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .badge-confirmed {
+        background: rgba(40, 167, 69, 0.2);
+        color: #28a745;
+    }
+
+    .badge-completed {
+        background: rgba(23, 162, 184, 0.2);
+        color: #17a2b8;
+    }
+
+    .badge-cancelled {
+        background: rgba(220, 53, 69, 0.2);
+        color: #dc3545;
+    }
+
+    .loading-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .hologram-spinner {
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgba(67, 97, 238, 0.1);
+        border-top-color: var(--primary-color);
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem auto;
+        position: relative;
+    }
+
+        .hologram-spinner::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 3px solid rgba(67, 97, 238, 0.1);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+        }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem;
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        margin: 2rem 0;
+    }
+
+    .empty-icon {
+        font-size: 3.5rem;
+        color: rgba(67, 97, 238, 0.2);
+        margin-bottom: 1.5rem;
+    }
+
+    .empty-state h3 {
+        font-size: 1.5rem;
+        color: var(--dark-color);
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+    }
+
+    .empty-state p {
+        color: #6b7280;
+        margin-bottom: 1.5rem;
+        font-size: 1rem;
+    }
+
+    /* Filter Section */
+    .filter-section {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        padding: 1.5rem;
+        margin-bottom: 2rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+    }
+
+    .filter-label {
+        font-weight: 600;
+        color: var(--dark-color);
+        margin-right: 0.5rem;
+    }
+
+    .month-select {
+        padding: 0.75rem 1rem;
+        border: 1px solid rgba(67, 97, 238, 0.3);
+        border-radius: var(--border-radius-sm);
+        background-color: white;
+        color: var(--dark-color);
+        font-size: 1rem;
+        transition: var(--transition);
+        min-width: 200px;
+    }
+
+        .month-select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.2);
+        }
+
+    .btn-filter {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--border-radius-sm);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .btn-filter:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+        }
+
+    .btn-reset {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid var(--primary-color);
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--border-radius-sm);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .btn-reset:hover {
+            background: rgba(67, 97, 238, 0.05);
+            transform: translateY(-2px);
+        }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 768px) {
+        .history-container {
+            padding: 1rem;
+        }
+
+        .history-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 1.5rem;
+            padding: 1.5rem;
+        }
+
+        .btn-back {
+            width: 100%;
+            justify-content: center;
+        }
+
+        .filter-section {
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        .month-select {
+            width: 100%;
+        }
+    }
+
+    @@media (max-width: 576px) {
+        .history-header {
+            padding: 1.5rem 1rem;
+        }
+
+        .header-content h1 {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+
+<div class="history-container">
+    <div class="history-header">
+        <div class="header-content">
+            <h1><i class="bi bi-clock-history me-2"></i>ประวัติการฝากเลี้ยง</h1>
+            <p class="subtitle">รายการฝากเลี้ยงทั้งหมดที่ได้รับการยืนยันแล้ว</p>
+        </div>
+        <button class="btn-back" @onclick="GoBack">
+            <i class="bi bi-arrow-left-circle me-2"></i> กลับหน้ารายการฝากเลี้ยง
+        </button>
+    </div>
+
+    <!-- Filter Section -->
+    <div class="filter-section">
+        <span class="filter-label"><i class="bi bi-funnel me-2"></i>กรองตามเดือน:</span>
+        <select class="month-select" @bind="SelectedMonthYear">
+            <option value="">ทั้งหมด</option>
+            @foreach (var monthYear in AvailableMonths)
+            {
+                <option value="@monthYear">@GetMonthYearDisplay(monthYear)</option>
+            }
+        </select>
+        <span class="filter-label"><i class="bi bi-funnel me-2"></i>สถานะ:</span>
+        <select class="month-select" @bind="filterStatus">
+            <option value="">ทั้งหมด</option>
+            <option value="ยืนยัน">ยืนยัน</option>
+            <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+            <option value="ยกเลิก">ยกเลิก</option>
+        </select>
+        <button class="btn-filter" @onclick="FilterBoardings">
+            <i class="bi bi-search me-1"></i> ค้นหา
+        </button>
+        <button class="btn-reset" @onclick="ResetFilter">
+            <i class="bi bi-arrow-counterclockwise me-1"></i> ล้าง
+        </button>
+    </div>
+
+    @if (boardings == null)
+    {
+        <div class="loading-state">
+            <div class="hologram-spinner"></div>
+            <p>กำลังโหลดข้อมูลประวัติการฝากเลี้ยง...</p>
+        </div>
+    }
+    else if (!filteredBoardings.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-calendar-x empty-icon"></i>
+            <h3>ไม่พบการฝากเลี้ยง</h3>
+            <p>ไม่พบการฝากเลี้ยงที่ตรงกับเงื่อนไขการค้นหา</p>
+        </div>
+    }
+    else
+    {
+        <div class="history-table">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-header">
+                    <tr>
+                        <th>วันที่เริ่ม</th>
+                        <th>วันที่สิ้นสุด</th>
+                        <th>จำนวนวัน</th>
+                        <th>ชื่อสัตว์เลี้ยง</th>
+                        <th>ชื่อเจ้าของ</th>
+                        <th>ราคารวม</th>
+                        <th>สถานะ</th>
+                    </tr>
+                </thead>
+                <tbody class="table-body">
+                    @foreach (var boarding in filteredBoardings)
+                    {
+                        <tr>
+                            <td>@boarding.StartDate.ToString("dd/MM/yyyy")</td>
+                            <td>@boarding.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td>@CalculateDays(boarding) วัน</td>
+                            <td>@boarding.Pet?.Name</td>
+                            <td>@boarding.Pet?.Owner?.FullName</td>
+                            <td>@boarding.TotalCost.ToString("N0") บาท</td>
+                            <td>
+                                @if (boarding.Status == "ยืนยัน")
+                                {
+                                    <span class="badge badge-confirmed">@boarding.Status</span>
+                                }
+                                else if (boarding.Status == "เสร็จสิ้น")
+                                {
+                                    <span class="badge badge-completed">@boarding.Status</span>
+                                }
+                                else if (boarding.Status == "ยกเลิก")
+                                {
+                                    <span class="badge badge-cancelled">@boarding.Status</span>
+                                }
+                                else
+                                {
+                                    <span class="badge">@boarding.Status</span>
+                                }
+                            </td>
+                            <td>
+                                @if (boarding.Status == "ยืนยัน")
+                                {
+                                    <button class="btn btn-sm btn-success me-2" @onclick="() => CompleteBoarding(boarding.Id)">
+                                        <i class="bi bi-check-circle me-1"></i> เสร็จสิ้น
+                                    </button>
+                                    <button class="btn btn-sm btn-danger" @onclick="() => CancelBoarding(boarding.Id)">
+                                        <i class="bi bi-x-circle me-1"></i> ยกเลิก
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Boarding>? boardings;
+    private List<Boarding> filteredBoardings = new();
+    private List<string> AvailableMonths = new();
+    private string SelectedMonthYear = "";
+    private string filterStatus = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        boardings = (await BoardingRepo.GetAllAsync())
+            .Where(b => b.Status != "รอดำเนินการ")
+            .OrderByDescending(b => b.StartDate)
+            .ToList();
+
+        // Initialize available months for filter
+        AvailableMonths = boardings
+            .Select(b => $"{b.StartDate.Year}-{b.StartDate.Month:00}")
+            .Distinct()
+            .OrderByDescending(m => m)
+            .ToList();
+
+        filteredBoardings = boardings;
+    }
+
+    private void FilterBoardings()
+    {
+        filteredBoardings = boardings;
+
+        if (!string.IsNullOrEmpty(SelectedMonthYear))
+        {
+            var parts = SelectedMonthYear.Split('-');
+            if (parts.Length == 2 && int.TryParse(parts[0], out int year) && int.TryParse(parts[1], out int month))
+            {
+                filteredBoardings = filteredBoardings
+                    .Where(b => b.StartDate.Year == year && b.StartDate.Month == month)
+                    .ToList();
+            }
+        }
+
+        if (!string.IsNullOrEmpty(filterStatus))
+        {
+            filteredBoardings = filteredBoardings
+                .Where(b => b.Status == filterStatus)
+                .ToList();
+        }
+    }
+
+    private void ResetFilter()
+    {
+        SelectedMonthYear = "";
+        filterStatus = "";
+        filteredBoardings = boardings;
+    }
+
+    private string GetMonthYearDisplay(string monthYear)
+    {
+        var parts = monthYear.Split('-');
+        if (parts.Length == 2 && int.TryParse(parts[1], out int month))
+        {
+            var monthNames = new[] { "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+                                   "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม" };
+            return $"{monthNames[month - 1]} {parts[0]}";
+        }
+        return monthYear;
+    }
+
+    private int CalculateDays(Boarding boarding)
+    {
+        if (boarding?.StartDate == null || boarding?.EndDate == null ||
+            boarding.StartDate == default || boarding.EndDate == default ||
+            boarding.StartDate > boarding.EndDate)
+            return 0;
+
+        return (boarding.EndDate.Date - boarding.StartDate.Date).Days + 1;
+    }
+
+    private async Task CompleteBoarding(int id)
+    {
+        try
+        {
+            var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "ต้องการทำเครื่องหมายว่าเสร็จสิ้นหรือไม่?");
+            if (!confirmed) return;
+
+            var item = boardings?.FirstOrDefault(b => b.Id == id);
+            if (item != null)
+            {
+                item.Status = "เสร็จสิ้น";
+                await BoardingRepo.UpdateAsync(item);
+                await LoadBoardings();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error completing boarding: {ex.Message}");
+        }
+    }
+
+    private async Task CancelBoarding(int id)
+    {
+        try
+        {
+            var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", "ต้องการยกเลิกการฝากเลี้ยงนี้หรือไม่?");
+            if (!confirmed) return;
+
+            var item = boardings?.FirstOrDefault(b => b.Id == id);
+            if (item != null)
+            {
+                item.Status = "ยกเลิก";
+                await BoardingRepo.UpdateAsync(item);
+                await LoadBoardings();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error canceling boarding: {ex.Message}");
+        }
+    }
+
+    private async Task LoadBoardings()
+    {
+        boardings = (await BoardingRepo.GetAllAsync())
+            .Where(b => b.Status != "รอดำเนินการ")
+            .OrderByDescending(b => b.StartDate)
+            .ToList();
+        FilterBoardings();
+    }
+
+    private void GoBack() => NavigationManager.NavigateTo("boardings");
+}

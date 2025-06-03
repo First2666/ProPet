@@ -1,0 +1,444 @@
+﻿@page "/caretakers"
+@inject ICaretakerRepository CaretakerRepo
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+
+<style>
+    .caretaker-container {
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .caretaker-header {
+        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: 16px;
+        margin-bottom: 2rem;
+        box-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .caretaker-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: 0;
+        }
+
+    .header-content h1 {
+        font-size: 2rem;
+        font-weight: 700;
+        color: white;
+        margin: 0 0 0.5rem 0;
+        text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .subtitle {
+        color: rgba(255,255,255,0.9);
+        font-size: 1rem;
+        margin: 0;
+        font-weight: 300;
+    }
+
+    .caretaker-filters {
+        background: white;
+        padding: 1.5rem;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        margin-bottom: 2rem;
+        display: flex;
+        gap: 1.5rem;
+        align-items: center;
+        flex-wrap: wrap;
+        border: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .search-box {
+        position: relative;
+        flex: 1;
+        min-width: 300px;
+    }
+
+        .search-box i {
+            position: absolute;
+            left: 1.25rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #4361ee;
+            font-size: 1.1rem;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 0.85rem 1.25rem 0.85rem 3rem;
+            border: 1px solid rgba(67, 97, 238, 0.2);
+            border-radius: 16px;
+            font-size: 1rem;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            background: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+        }
+
+            .search-box input:focus {
+                outline: none;
+                border-color: #4361ee;
+                box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+                background: white;
+            }
+
+    .btn-add {
+        background: linear-gradient(135deg, #4361ee 0%, #4895ef 100%);
+        color: white;
+        border: none;
+        padding: 0.85rem 1.75rem;
+        border-radius: 16px;
+        font-weight: 600;
+        font-size: 1rem;
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        cursor: pointer;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-add:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+    .caretaker-table {
+        width: 100%;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        overflow: hidden;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+        .caretaker-table thead th {
+            background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+            color: white;
+            padding: 1rem 1.5rem;
+            text-align: left;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        .caretaker-table tbody tr {
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+            .caretaker-table tbody tr:hover {
+                background-color: rgba(67, 97, 238, 0.05);
+            }
+
+            .caretaker-table tbody tr:nth-child(even) {
+                background-color: #f9fafb;
+            }
+
+                .caretaker-table tbody tr:nth-child(even):hover {
+                    background-color: rgba(67, 97, 238, 0.05);
+                }
+
+        .caretaker-table td {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(67, 97, 238, 0.1);
+        }
+
+    .btn-action {
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+        border: none;
+    }
+
+    .btn-edit {
+        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+        color: white;
+        box-shadow: 0 4px 10px rgba(67, 97, 238, 0.2);
+    }
+
+        .btn-edit:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(67, 97, 238, 0.3);
+        }
+
+    .btn-delete {
+        background: linear-gradient(135deg, #f72585 0%, #d91a73 100%);
+        color: white;
+        box-shadow: 0 4px 10px rgba(247, 37, 133, 0.2);
+        margin-left: 0.5rem;
+    }
+
+        .btn-delete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 15px rgba(247, 37, 133, 0.3);
+        }
+
+    .loading-state {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        margin: 2rem 0;
+    }
+
+    .hologram-spinner {
+        width: 60px;
+        height: 60px;
+        border: 3px solid rgba(67, 97, 238, 0.1);
+        border-top-color: #4361ee;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin: 0 auto 1.5rem auto;
+        position: relative;
+    }
+
+        .hologram-spinner::before {
+            content: "";
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            right: -5px;
+            bottom: -5px;
+            border: 3px solid rgba(67, 97, 238, 0.1);
+            border-top-color: #4895ef;
+            border-radius: 50%;
+            animation: spin 1.5s linear infinite reverse;
+        }
+
+    .empty-state {
+        text-align: center;
+        padding: 3rem 1.5rem;
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        margin: 2rem 0;
+    }
+
+    .empty-icon {
+        font-size: 3.5rem;
+        color: rgba(67, 97, 238, 0.2);
+        margin-bottom: 1.5rem;
+    }
+
+    .empty-state h3 {
+        font-size: 1.5rem;
+        color: #212529;
+        margin-bottom: 0.75rem;
+        font-weight: 600;
+    }
+
+    .empty-state p {
+        color: #6b7280;
+        margin-bottom: 1.5rem;
+        font-size: 1rem;
+    }
+
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .caretaker-container {
+            padding: 1rem;
+        }
+
+        .caretaker-header {
+            padding: 1.5rem;
+        }
+
+        .caretaker-filters {
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .search-box {
+            width: 100%;
+        }
+
+        .btn-add {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+</style>
+
+<div class="caretaker-container">
+    <div class="caretaker-header">
+        <div class="header-content">
+            <h1><i class="bi bi-person-badge me-2"></i>จัดการพี่เลี้ยงสัตว์</h1>
+            <p class="subtitle">ระบบบริหารจัดการข้อมูลพี่เลี้ยงสัตว์ทั้งหมด</p>
+        </div>
+    </div>
+
+    @if (caretakers == null)
+    {
+        <div class="loading-state">
+            <div class="hologram-spinner"></div>
+            <p>กำลังโหลดข้อมูลพี่เลี้ยงสัตว์...</p>
+        </div>
+    }
+    else if (!caretakers.Any())
+    {
+        <div class="empty-state">
+            <i class="bi bi-person-x empty-icon"></i>
+            <h3>ไม่มีพี่เลี้ยงสัตว์ในระบบ</h3>
+            <p>ยังไม่มีการเพิ่มข้อมูลพี่เลี้ยงสัตว์ในระบบ</p>
+            <button class="btn-add" @onclick="CreateNew">
+                <i class="bi bi-plus-circle me-2"></i> เพิ่มพี่เลี้ยงคนแรก
+            </button>
+        </div>
+    }
+    else
+    {
+        <div class="caretaker-filters">
+            <div class="search-box">
+                <i class="bi bi-search"></i>
+                <input type="text"
+                       placeholder="ค้นหาชื่อพี่เลี้ยงสัตว์..."
+                       @oninput="OnSearchInput"
+                       value="@searchTerm" />
+            </div>
+
+            <button class="btn-add" @onclick="CreateNew">
+                <i class="bi bi-plus-circle me-2"></i> เพิ่มพี่เลี้ยงใหม่
+            </button>
+        </div>
+
+        @if (!FilteredCaretakers.Any())
+        {
+            <div class="empty-state">
+                <i class="bi bi-search empty-icon"></i>
+                <h3>ไม่พบพี่เลี้ยงที่ตรงกับคำค้นหา</h3>
+                <p>ลองใช้คำค้นหาอื่นหรือเพิ่มพี่เลี้ยงใหม่</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="caretaker-table">
+                    <thead>
+                        <tr>
+                            <th>ชื่อ</th>
+                            <th>เบอร์โทร</th>
+                            <th>อีเมล</th>
+                            <th>จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in FilteredCaretakers)
+                        {
+                            <tr>
+                                <td>@c.FullName</td>
+                                <td>@c.PhoneNumber</td>
+                                <td>@c.Email</td>
+                                <td>
+                                    <button class="btn-action btn-edit" @onclick="() => Edit(c.Id)">
+                                        <i class="bi bi-pencil-square me-1"></i> แก้ไข
+                                    </button>
+                                    <button class="btn-action btn-delete" @onclick="() => Delete(c.Id)">
+                                        <i class="bi bi-trash me-1"></i> ลบ
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    List<Caretaker> caretakers;
+    private string searchTerm = string.Empty;
+    private System.Timers.Timer debounceTimer;
+
+    private IEnumerable<Caretaker> FilteredCaretakers =>
+        string.IsNullOrWhiteSpace(searchTerm)
+        ? caretakers
+        : caretakers.Where(c => c.FullName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+                              c.PhoneNumber.Contains(searchTerm) ||
+                              c.Email.Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        caretakers = (await CaretakerRepo.GetAllAsync()).ToList();
+
+        debounceTimer = new System.Timers.Timer(1500);
+        debounceTimer.AutoReset = false;
+        debounceTimer.Elapsed += DebounceTimerElapsed;
+    }
+
+    private void OnSearchInput(ChangeEventArgs e)
+    {
+        searchTerm = e.Value?.ToString() ?? string.Empty;
+        debounceTimer.Stop();
+        debounceTimer.Start();
+    }
+
+    private void DebounceTimerElapsed(object sender, System.Timers.ElapsedEventArgs e)
+    {
+        InvokeAsync(() => StateHasChanged());
+    }
+
+    void CreateNew()
+    {
+        Navigation.NavigateTo("/caretakers/upsert");
+    }
+
+    void Edit(int id)
+    {
+        Navigation.NavigateTo($"/caretakers/upsert/{id}");
+    }
+
+    async Task Delete(int id)
+    {
+        var confirmed = await JSRuntime.InvokeAsync<bool>("confirm", $"คุณต้องการลบพี่เลี้ยงหมายเลข {id} ใช่หรือไม่?");
+        if (confirmed)
+        {
+            await CaretakerRepo.DeleteAsync(id);
+            caretakers = (await CaretakerRepo.GetAllAsync()).ToList();
+            StateHasChanged();
+        }
+    }
+}

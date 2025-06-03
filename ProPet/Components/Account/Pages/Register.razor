@@ -1,0 +1,313 @@
+﻿@page "/Account/Register"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Text
+@using System.Text.Encodings.Web
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.AspNetCore.WebUtilities
+@using ProPet.Data
+@using ProPet.Utillity
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IUserStore<ApplicationUser> UserStore
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IEmailSender<ApplicationUser> EmailSender
+@inject ILogger<Register> Logger
+@inject NavigationManager NavigationManager
+@inject IdentityRedirectManager RedirectManager
+@inject RoleManager<IdentityRole> RoleManager
+
+<PageTitle>Register</PageTitle>
+
+<style>
+    :root {
+        --primary-blue: #4a89dc;
+        --light-blue: #e6f2ff;
+        --soft-blue: #f5f9ff;
+        --dark-blue: #2a5ea2;
+        --accent-blue: #6bb9f0;
+    }
+
+    .register-container {
+        min-height: 100vh;
+        background: var(--soft-blue);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 2rem;
+    }
+
+    .register-card {
+        width: 100%;
+        max-width: 32rem;
+        border-radius: 15px;
+        box-shadow: 0 10px 30px rgba(74, 137, 220, 0.15);
+        border: none;
+        overflow: hidden;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+        .register-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 15px 40px rgba(74, 137, 220, 0.2);
+        }
+
+    .card-header {
+        background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
+        color: white;
+        text-align: center;
+        padding: 1.5rem;
+        border-bottom: none;
+    }
+
+    .card-title {
+        font-weight: 700;
+        font-size: 1.8rem;
+        margin: 0;
+    }
+
+    .card-body {
+        padding: 2rem;
+    }
+
+    .form-floating label {
+        color: #666;
+    }
+
+    .form-control, .form-select {
+        border-radius: 8px;
+        padding: 1rem;
+        border: 1px solid #ddd;
+        transition: all 0.3s ease;
+    }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 0.25rem rgba(74, 137, 220, 0.25);
+        }
+
+    .btn-register {
+        background: linear-gradient(135deg, var(--primary-blue), var(--dark-blue));
+        border: none;
+        border-radius: 50px;
+        padding: 0.75rem;
+        font-weight: 600;
+        font-size: 1rem;
+        color: white;
+        transition: all 0.3s ease;
+        box-shadow: 0 5px 15px rgba(74, 137, 220, 0.2);
+    }
+
+        .btn-register:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(74, 137, 220, 0.3);
+        }
+
+    .register-links a {
+        color: var(--primary-blue);
+        text-decoration: none;
+        transition: color 0.3s ease;
+    }
+
+        .register-links a:hover {
+            color: var(--dark-blue);
+            text-decoration: underline;
+        }
+
+    .external-login-divider {
+        display: flex;
+        align-items: center;
+        margin: 1.5rem 0;
+        color: #999;
+    }
+
+        .external-login-divider::before,
+        .external-login-divider::after {
+            content: "";
+            flex: 1;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .external-login-divider::before {
+            margin-right: 1rem;
+        }
+
+        .external-login-divider::after {
+            margin-left: 1rem;
+        }
+
+    .login-prompt {
+        color: #666;
+        text-align: center;
+    }
+
+        .login-prompt a {
+            font-weight: 600;
+        }
+
+    .validation-message {
+        color: #dc3545;
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+</style>
+
+<div class="register-container">
+    <div class="register-card">
+        <div class="card-header">
+            <h1 class="card-title">
+                <i class="bi bi-person-plus me-2"></i>Sign Up
+            </h1>
+        </div>
+        <div class="card-body">
+            <StatusMessage Message="@Message" />
+
+            <EditForm Model="Input" asp-route-returnUrl="@ReturnUrl" method="post" OnValidSubmit="RegisterUser" FormName="register">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="validation-message" role="alert" />
+                <div class="form-floating mb-3">
+                    <InputText @bind-Value="Input.Email" class="form-control" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                    <label for="email">Email</label>
+                    <ValidationMessage For="() => Input.Email" class="validation-message" />
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="Input.Password" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
+                    <label for="password">Password</label>
+                    <ValidationMessage For="() => Input.Password" class="validation-message" />
+                </div>
+                <div class="form-floating mb-3">
+                    <InputText type="password" @bind-Value="Input.ConfirmPassword" class="form-control" autocomplete="new-password" aria-required="true" placeholder="password" />
+                    <label for="confirm-password">Confirm Password</label>
+                    <ValidationMessage For="() => Input.ConfirmPassword" class="validation-message" />
+                </div>
+                <div class="form-floating mb-4">
+                    <InputSelect @bind-Value="Input.Role" class="form-select">
+                        <option value="@SD.Role_Owner" selected>@SD.Role_Owner</option>
+                        <option value="@SD.Role_Admin">@SD.Role_Admin</option>
+                        <option value="@SD.Role_Veterinarian">@SD.Role_Veterinarian</option>
+                    </InputSelect>
+                    <label for="role">Select Role</label>
+                    <ValidationMessage For="() => Input.Role" class="validation-message" />
+                </div>
+
+                <button type="submit" class="w-100 btn btn-lg btn-register">Register</button>
+            </EditForm>
+
+            <div class="external-login-divider">or</div>
+            <ExternalLoginPicker />
+
+            <p class="login-prompt mt-4">
+                Already have an account?
+                <a href="Account/Login">Sign In</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IEnumerable<IdentityError>? identityErrors;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = new();
+
+    [SupplyParameterFromQuery]
+    private string? ReturnUrl { get; set; }
+
+    private string? Message => identityErrors is null ? null : $"Error: {string.Join(", ", identityErrors.Select(error => error.Description))}";
+
+    public async Task RegisterUser(EditContext editContext)
+    {
+        var user = CreateUser();
+
+        await UserStore.SetUserNameAsync(user, Input.Email, CancellationToken.None);
+        var emailStore = GetEmailStore();
+        await emailStore.SetEmailAsync(user, Input.Email, CancellationToken.None);
+        var result = await UserManager.CreateAsync(user, Input.Password);
+
+        if (!result.Succeeded)
+        {
+            identityErrors = result.Errors;
+            return;
+        }
+
+        Logger.LogInformation("User created a new account with password.");
+
+        if (!await RoleManager.RoleExistsAsync(SD.Role_Owner))
+        {
+            await RoleManager.CreateAsync(new IdentityRole(SD.Role_Admin));
+            await RoleManager.CreateAsync(new IdentityRole(SD.Role_Owner));
+            await RoleManager.CreateAsync(new IdentityRole(SD.Role_Veterinarian));
+        }
+
+        if (Input.Role is not null)
+        {
+            await UserManager.AddToRoleAsync(user, Input.Role);
+        }
+        else
+        {
+            await UserManager.AddToRoleAsync(user, SD.Role_Owner);
+        }
+
+        var userId = await UserManager.GetUserIdAsync(user);
+        var code = await UserManager.GenerateEmailConfirmationTokenAsync(user);
+        code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+        var callbackUrl = NavigationManager.GetUriWithQueryParameters(
+            NavigationManager.ToAbsoluteUri("Account/ConfirmEmail").AbsoluteUri,
+            new Dictionary<string, object?> { ["userId"] = userId, ["code"] = code, ["returnUrl"] = ReturnUrl });
+
+        await EmailSender.SendConfirmationLinkAsync(user, Input.Email, HtmlEncoder.Default.Encode(callbackUrl));
+
+        if (UserManager.Options.SignIn.RequireConfirmedAccount)
+        {
+            RedirectManager.RedirectTo(
+                "Account/RegisterConfirmation",
+                new() { ["email"] = Input.Email, ["returnUrl"] = ReturnUrl });
+        }
+
+        await SignInManager.SignInAsync(user, isPersistent: false);
+        RedirectManager.RedirectTo(ReturnUrl);
+    }
+
+    private ApplicationUser CreateUser()
+    {
+        try
+        {
+            return Activator.CreateInstance<ApplicationUser>();
+        }
+        catch
+        {
+            throw new InvalidOperationException($"Can't create an instance of '{nameof(ApplicationUser)}'. " +
+                $"Ensure that '{nameof(ApplicationUser)}' is not an abstract class and has a parameterless constructor.");
+        }
+    }
+
+    private IUserEmailStore<ApplicationUser> GetEmailStore()
+    {
+        if (!UserManager.SupportsUserEmail)
+        {
+            throw new NotSupportedException("The default UI requires a user store with email support.");
+        }
+        return (IUserEmailStore<ApplicationUser>)UserStore;
+    }
+
+    private sealed class InputModel
+    {
+        [Required]
+        [EmailAddress]
+        [Display(Name = "Email")]
+        public string Email { get; set; } = "";
+
+        [Required]
+        [StringLength(100, ErrorMessage = "The {0} must be at least {2} and at max {1} characters long.", MinimumLength = 6)]
+        [DataType(DataType.Password)]
+        [Display(Name = "Password")]
+        public string Password { get; set; } = "";
+
+        [DataType(DataType.Password)]
+        [Display(Name = "Confirm password")]
+        [Compare("Password", ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = "";
+
+        public string? Role { get; set; }
+    }
+}

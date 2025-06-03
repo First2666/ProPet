@@ -1,0 +1,72 @@
+﻿@page "/services"
+@using ProPet.Data
+@using ProPet.Repository.IRepository
+@inject IServiceRepository ServiceRepo
+@inject NavigationManager NavigationManager
+
+<div class="container py-4">
+    <h3 class="text-center mb-4 text-primary fw-bold">
+        <i class="bi bi-briefcase-fill"></i> ที่พักทั้งหมด (Services)
+    </h3>
+
+    <div class="text-end mb-3">
+        <button class="btn btn-gradient-blue" @onclick="@(() => NavigationManager.NavigateTo("/services/upsert"))">
+            <i class="bi bi-plus-circle"></i> เพิ่มที่พัก
+        </button>
+    </div>
+
+    <div class="table-responsive shadow-lg rounded">
+        <table class="table table-hover table-bordered align-middle text-center bg-white">
+            <thead class="table-primary">
+                <tr>
+                    <th style="width: 10%;">#</th>
+                    <th>ชื่อบริการ</th>
+                    <th style="width: 25%;">การจัดการ</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (services.Count == 0)
+                {
+                    <tr>
+                        <td colspan="3" class="text-muted text-center">ไม่มีข้อมูล</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var service in services)
+                    {
+                        <tr>
+                            <td class="text-center align-middle">@service.Id</td>
+                            <td class="text-center align-middle">@service.Name</td>
+                            <td class="align-middle">
+                                <div class="d-flex justify-content-center gap-2">
+                                    <button class="btn btn-warning btn-sm shadow" @onclick="@(() => NavigationManager.NavigateTo($"/services/upsert/{service.Id}"))">
+                                        <i class="bi bi-pencil-square"></i> แก้ไข
+                                    </button>
+                                    <button class="btn btn-danger btn-sm shadow" @onclick="() => Delete(service.Id)">
+                                        <i class="bi bi-trash3-fill"></i> ลบ
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<Service> services = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        services = (await ServiceRepo.GetAllAsync()).ToList();
+    }
+
+    private async Task Delete(int id)
+    {
+        await ServiceRepo.DeleteAsync(id);
+        services = (await ServiceRepo.GetAllAsync()).ToList();
+    }
+}

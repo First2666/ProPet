@@ -1,0 +1,260 @@
+﻿@page "/departments/upsert"
+@page "/departments/upsert/{Id:int}"
+@using ProPet.Data
+@inject IDepartmentRepository DepartmentRepo
+@inject NavigationManager NavigationManager
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .upsert-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 2rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .header-section {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 2rem;
+        border-radius: var(--border-radius-lg);
+        margin-bottom: 2rem;
+        box-shadow: var(--card-shadow);
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+        z-index: 1;
+    }
+
+        .header-section::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+    .header-title {
+        font-size: 1.8rem;
+        font-weight: 700;
+        margin-bottom: 0.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+    }
+
+    .header-icon {
+        font-size: 1.5rem;
+    }
+
+    .form-container {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        padding: 2rem;
+        max-width: 600px;
+        margin: 0 auto;
+    }
+
+    .form-floating {
+        margin-bottom: 1.5rem;
+    }
+
+    .form-control {
+        border-radius: var(--border-radius-sm);
+        padding: 1rem;
+        border: 1px solid #e2e8f0;
+        transition: var(--transition);
+    }
+
+        .form-control:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 0.25rem rgba(72, 149, 239, 0.25);
+        }
+
+    .btn-group {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 2rem;
+    }
+
+    .primary-btn {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .primary-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+            background: linear-gradient(135deg, var(--accent-color) 0%, var(--primary-color) 100%);
+        }
+
+    .secondary-btn {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid var(--primary-color);
+        padding: 0.75rem 1.5rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+        .secondary-btn:hover {
+            background: rgba(67, 97, 238, 0.05);
+            color: var(--secondary-color);
+            border-color: var(--secondary-color);
+        }
+
+    .validation-message {
+        color: var(--warning-color);
+        font-size: 0.875rem;
+        margin-top: 0.25rem;
+    }
+
+    .validation-summary {
+        background: rgba(247, 37, 133, 0.1);
+        border-left: 4px solid var(--warning-color);
+        padding: 1rem;
+        margin-bottom: 1.5rem;
+        border-radius: var(--border-radius-sm);
+    }
+
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    @@media (max-width: 768px) {
+        .upsert-container {
+            padding: 1rem;
+        }
+
+        .header-section {
+            padding: 1.5rem 1rem;
+        }
+
+        .header-title {
+            font-size: 1.5rem;
+        }
+
+        .form-container {
+            padding: 1.5rem;
+        }
+
+        .btn-group {
+            flex-direction: column;
+            gap: 1rem;
+        }
+    }
+</style>
+
+<div class="upsert-container">
+    <div class="header-section">
+        <h1 class="header-title">
+            <i class="bi bi-folder-fill header-icon"></i>
+            @(Id == 0 ? "เพิ่มแผนกใหม่" : "แก้ไขแผนก")
+        </h1>
+    </div>
+
+    <div class="form-container">
+        <EditForm Model="department" OnValidSubmit="HandleSubmit">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="validation-summary" />
+
+            <div class="form-floating">
+                <InputText @bind-Value="department.Name" class="form-control" id="Name" placeholder="ชื่อแผนก" />
+                <label for="Name">ชื่อแผนก <span class="text-danger">*</span></label>
+                <ValidationMessage For="@(() => department.Name)" class="validation-message" />
+            </div>
+
+            <div class="btn-group">
+                <button type="button" class="secondary-btn" @onclick="@(() => NavigationManager.NavigateTo("departments"))">
+                    <i class="bi bi-arrow-left"></i> กลับ
+                </button>
+                <button type="submit" class="primary-btn">
+                    <i class="bi bi-save"></i> บันทึก
+                </button>
+            </div>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Department department = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Id != 0)
+        {
+            var result = await DepartmentRepo.GetAsync(Id);
+            if (result?.Id > 0)
+            {
+                department = result;
+            }
+            else
+            {
+                NavigationManager.NavigateTo("departments");
+            }
+        }
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (Id == 0)
+        {
+            await DepartmentRepo.CreateAsync(department);
+        }
+        else
+        {
+            await DepartmentRepo.UpdateAsync(department);
+        }
+
+        NavigationManager.NavigateTo("departments");
+    }
+}

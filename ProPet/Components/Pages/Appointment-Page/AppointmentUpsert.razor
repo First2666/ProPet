@@ -1,0 +1,567 @@
+﻿@page "/appointments/upsert"
+@page "/appointments/upsert/{Id:int}"
+@using ProPet.Data
+@inject IAppointmentRepository AppointmentRepo
+@inject IVeterinarianRepository VetRepo
+@inject IPetRepository PetRepo
+@inject IDepartmentRepository DepartmentRepo
+@inject NavigationManager NavigationManager
+@inject AuthenticationStateProvider AuthStateProvider
+
+<style>
+    :root {
+        --primary-color: #4361ee;
+        --secondary-color: #3f37c9;
+        --accent-color: #4895ef;
+        --light-color: #f8f9fa;
+        --dark-color: #212529;
+        --success-color: #4cc9f0;
+        --warning-color: #f72585;
+        --card-shadow: 0 10px 30px rgba(67, 97, 238, 0.15);
+        --border-radius-lg: 16px;
+        --border-radius-sm: 8px;
+        --transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        --neon-glow: 0 0 10px rgba(67, 97, 238, 0.7), 0 0 20px rgba(67, 97, 238, 0.5);
+        --hologram-effect: linear-gradient(135deg, rgba(72, 149, 239, 0.1) 0%, rgba(76, 201, 240, 0.05) 100%);
+    }
+
+    .appointment-container {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 1.5rem;
+        background-color: #f9fafb;
+        min-height: 100vh;
+    }
+
+    .appointment-card {
+        background: white;
+        border-radius: var(--border-radius-lg);
+        box-shadow: var(--card-shadow);
+        overflow: hidden;
+        position: relative;
+        border: none;
+    }
+
+        .appointment-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, var(--primary-color), var(--accent-color), var(--success-color));
+        }
+
+    .appointment-header {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--secondary-color) 100%);
+        color: white;
+        padding: 1.75rem;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .appointment-header::before {
+            content: "";
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.15) 0%, transparent 70%);
+            animation: hologram-pulse 8s infinite linear;
+            z-index: -1;
+        }
+
+        .appointment-header h2 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+        }
+
+    .appointment-body {
+        padding: 2rem;
+    }
+
+    .form-section {
+        margin-bottom: 2.5rem;
+    }
+
+    .section-title {
+        font-size: 1.25rem;
+        color: var(--primary-color);
+        margin-bottom: 1.5rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 600;
+    }
+
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 1.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+        margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+        display: block;
+        margin-bottom: 0.75rem;
+        color: var(--dark-color);
+        font-weight: 600;
+        font-size: 0.95rem;
+    }
+
+    .form-control, .form-select {
+        width: 100%;
+        padding: 0.85rem 1.25rem;
+        border: 1px solid rgba(67, 97, 238, 0.2);
+        border-radius: var(--border-radius-sm);
+        font-size: 1rem;
+        transition: var(--transition);
+        background: var(--hologram-effect);
+    }
+
+        .form-control:focus, .form-select:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.1);
+            background: white;
+        }
+
+    .hint-text {
+        font-size: 0.85rem;
+        color: #6b7280;
+        margin-top: 0.5rem;
+    }
+
+    .validation-message {
+        color: var(--warning-color);
+        font-size: 0.85rem;
+        margin-top: 0.5rem;
+    }
+
+    .alert.alert-danger {
+        color: var(--warning-color);
+        background-color: rgba(247, 37, 133, 0.1);
+        padding: 1rem;
+        border-radius: var(--border-radius-sm);
+        margin-bottom: 1.5rem;
+        border-left: 4px solid var(--warning-color);
+    }
+
+    .btn-group {
+        display: flex;
+        justify-content: flex-end;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 1px solid rgba(67, 97, 238, 0.1);
+    }
+
+    .btn {
+        padding: 0.85rem 1.75rem;
+        border-radius: var(--border-radius-lg);
+        font-weight: 600;
+        font-size: 1rem;
+        transition: var(--transition);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.75rem;
+        cursor: pointer;
+    }
+
+    .btn-outline {
+        background: white;
+        color: var(--primary-color);
+        border: 1px solid rgba(67, 97, 238, 0.2);
+    }
+
+        .btn-outline:hover {
+            background: rgba(67, 97, 238, 0.05);
+            transform: translateY(-2px);
+        }
+
+    .btn-primary {
+        background: linear-gradient(135deg, var(--primary-color) 0%, var(--accent-color) 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(67, 97, 238, 0.3);
+    }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(67, 97, 238, 0.4);
+        }
+
+        .btn-primary:disabled {
+            background: #bdc3c7;
+            transform: none;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+    .btn-success {
+        background: linear-gradient(135deg, #28a745 0%, #218838 100%);
+        color: white;
+        border: none;
+        box-shadow: 0 4px 15px rgba(40, 167, 69, 0.3);
+    }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(40, 167, 69, 0.4);
+        }
+
+    .status-tag {
+        padding: 0.35rem 0.75rem;
+        border-radius: 50px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    .status-pending {
+        background: rgba(255, 193, 7, 0.2);
+        color: #ffc107;
+    }
+
+    .status-confirmed {
+        background: rgba(40, 167, 69, 0.2);
+        color: #28a745;
+    }
+
+    .status-completed {
+        background: rgba(23, 162, 184, 0.2);
+        color: #17a2b8;
+    }
+
+    .status-cancelled {
+        background: rgba(220, 53, 69, 0.2);
+        color: #dc3545;
+    }
+
+    /* Animations */
+    @@keyframes hologram-pulse {
+        0% {
+            transform: rotate(0deg);
+            opacity: 0.3;
+        }
+
+        50% {
+            opacity: 0.1;
+        }
+
+        100% {
+            transform: rotate(360deg);
+            opacity: 0.3;
+        }
+    }
+
+    /* Responsive adjustments */
+    @@media (max-width: 768px) {
+        .appointment-container {
+            padding: 1rem;
+        }
+
+        .appointment-body {
+            padding: 1.5rem;
+        }
+
+        .form-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .btn-group {
+            flex-direction: column;
+        }
+
+        .btn {
+            width: 100%;
+        }
+    }
+
+    @@media (max-width: 480px) {
+        .appointment-header h2 {
+            font-size: 1.5rem;
+        }
+    }
+</style>
+
+<div class="appointment-container">
+    <div class="appointment-card">
+        <div class="appointment-header">
+            <h2>
+                <i class="bi bi-calendar2-plus"></i>
+                @((Id == 0 ? "สร้าง" : "แก้ไข")) การนัดหมาย
+            </h2>
+        </div>
+
+        <div class="appointment-body">
+            <EditForm Model="appointment" OnValidSubmit="HandleSubmit">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="alert alert-danger" />
+
+                <!-- Appointment Details Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-info-circle"></i>
+                        รายละเอียดการนัดหมาย
+                    </h3>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="AppointmentDate">วันที่นัดหมาย</label>
+                            <InputDate @bind-Value="appointment.AppointmentDate" class="form-control" id="AppointmentDate" />
+                            @if (dateValidationMessage != null)
+                            {
+                                <div class="validation-message">@dateValidationMessage</div>
+                            }
+                            <div class="hint-text">เลือกวันที่ต้องการนัดหมาย</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="TimeSlot">ช่วงเวลา</label>
+                            <InputSelect @bind-Value="appointment.TimeSlot" class="form-control form-select" id="TimeSlot">
+                                <option value="">-- เลือกช่วงเวลา --</option>
+                                <option value="09:00 - 11:00">09:00 - 11:00</option>
+                                <option value="11:00 - 13:00">11:00 - 13:00</option>
+                                <option value="13:00 - 15:00">13:00 - 15:00</option>
+                                <option value="15:00 - 17:00">15:00 - 17:00</option>
+                                <option value="17:00 - 19:00">17:00 - 19:00</option>
+                                <option value="19:00 - 21:00">19:00 - 21:00</option>
+                            </InputSelect>
+                            <div class="hint-text">เลือกช่วงเวลาที่สะดวก</div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="Reason">เหตุผลในการนัด</label>
+                        <InputText @bind-Value="appointment.Reason" class="form-control" id="Reason" placeholder="ระบุเหตุผล" />
+                        <div class="hint-text">กรุณาระบุอาการหรือเหตุผลโดยสังเขป</div>
+                    </div>
+                </div>
+
+                <!-- Pet Information Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-heart-pulse"></i>
+                        ข้อมูลสัตว์เลี้ยง
+                    </h3>
+
+                    <div class="form-group">
+                        <label class="form-label" for="PetId">สัตว์เลี้ยง</label>
+                        <InputSelect @bind-Value="appointment.PetId" class="form-control form-select" id="PetId">
+                            <option value="">-- เลือกสัตว์เลี้ยง --</option>
+                            @foreach (var pet in pets)
+                            {
+                                <option value="@pet.Id">@($"{pet.Name} ({pet.Owner?.FullName})")</option>
+                            }
+                        </InputSelect>
+                        <div class="hint-text">เลือกสัตว์เลี้ยงที่ต้องการนัดหมาย</div>
+                    </div>
+                </div>
+
+                <!-- Department & Veterinarian Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-hospital"></i>
+                        แผนกและสัตวแพทย์
+                    </h3>
+
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label class="form-label" for="department">แผนก</label>
+                            <select id="department" class="form-control form-select" @onchange="OnDepartmentChanged" value="@selectedDepartmentId?.ToString()">
+                                <option value="">-- เลือกแผนก --</option>
+                                @foreach (var dept in departments)
+                                {
+                                    <option value="@dept.Id.ToString()">@dept.Name</option>
+                                }
+                            </select>
+                            <div class="hint-text">เลือกแผนกที่ต้องการรับบริการ</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="VeterinarianId">สัตวแพทย์</label>
+                            <InputSelect @bind-Value="appointment.VeterinarianId" class="form-control form-select" id="VeterinarianId" disabled="@(!veterinarians.Any())">
+                                <option value="">-- เลือกสัตวแพทย์ --</option>
+                                @foreach (var vet in veterinarians)
+                                {
+                                    <option value="@vet.Id">@vet.FullName</option>
+                                }
+                            </InputSelect>
+                            <div class="hint-text">เลือกสัตวแพทย์ที่ต้องการ</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Appointment Status Section -->
+                <div class="form-section">
+                    <h3 class="section-title">
+                        <i class="bi bi-list-check"></i>
+                        สถานะการนัดหมาย
+                    </h3>
+
+                    <div class="form-group">
+                        <label class="form-label" for="Status">สถานะ</label>
+                        <InputSelect @bind-Value="appointment.Status" class="form-control form-select" id="Status" disabled>
+                            <option value="รอดำเนินการ" selected="@(appointment.Status == "รอดำเนินการ")">
+                                <span class="status-tag status-pending">รอดำเนินการ</span>
+                            </option>
+                            <option value="ยืนยัน" selected="@(appointment.Status == "ยืนยัน")">
+                                <span class="status-tag status-confirmed">ยืนยัน</span>
+                            </option>
+                            <option value="เสร็จสิ้น" selected="@(appointment.Status == "เสร็จสิ้น")">
+                                <span class="status-tag status-completed">เสร็จสิ้น</span>
+                            </option>
+                            <option value="ยกเลิก" selected="@(appointment.Status == "ยกเลิก")">
+                                <span class="status-tag status-cancelled">ยกเลิก</span>
+                            </option>
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="btn-group">
+                    <button class="btn btn-outline" type="button" @onclick="GoBack">
+                        <i class="bi bi-arrow-left"></i> ย้อนกลับ
+                    </button>
+
+                    @if (IsUserAdminOrVet && appointment.Status == "รอดำเนินการ" && Id != 0)
+                    {
+                        <button class="btn btn-success" type="button" @onclick="ConfirmAppointment">
+                            <i class="bi bi-check-circle"></i> ยืนยันการนัดหมาย
+                        </button>
+                    }
+
+                    <button class="btn btn-primary" type="submit" disabled="@(!IsValid)">
+                        <i class="bi bi-save"></i> บันทึกการนัดหมาย
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Appointment appointment = new();
+    private List<Department> departments = new();
+    private List<Veterinarian> veterinarians = new();
+    private List<Pet> pets = new();
+
+    private int? selectedDepartmentId;
+    private string? dateValidationMessage;
+    private bool IsUserAdminOrVet = false;
+
+    private bool IsValid => appointment.AppointmentDate != default &&
+                            appointment.AppointmentDate.Date >= DateTime.Today &&
+                            !string.IsNullOrEmpty(appointment.TimeSlot) &&
+                            appointment.PetId != 0 &&
+                            appointment.VeterinarianId != 0 &&
+                            selectedDepartmentId != null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        departments = (await DepartmentRepo.GetAllAsync()).ToList();
+        pets = (await PetRepo.GetAllPetsAsync()).ToList();
+
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        var user = authState.User;
+        IsUserAdminOrVet = user.IsInRole("Admin") || user.IsInRole("Veterinarian");
+
+        if (Id != 0)
+        {
+            appointment = await AppointmentRepo.GetAsync(Id) ?? new Appointment();
+            selectedDepartmentId = await GetDepartmentIdByVeterinarianId(appointment.VeterinarianId);
+            await LoadVeterinariansByDepartment(selectedDepartmentId);
+        }
+        else
+        {
+            appointment.AppointmentDate = DateTime.Today;
+            appointment.Status = "รอดำเนินการ";
+        }
+    }
+
+    private async Task OnDepartmentChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int deptId))
+        {
+            selectedDepartmentId = deptId;
+            appointment.VeterinarianId = 0;
+            await LoadVeterinariansByDepartment(selectedDepartmentId);
+        }
+        else
+        {
+            selectedDepartmentId = null;
+            veterinarians.Clear();
+            appointment.VeterinarianId = 0;
+        }
+
+        StateHasChanged();
+    }
+
+    private async Task LoadVeterinariansByDepartment(int? departmentId)
+    {
+        if (departmentId == null)
+        {
+            veterinarians.Clear();
+            return;
+        }
+
+        var allVets = await VetRepo.GetAllAsync();
+        veterinarians = allVets.Where(v => v.DepartmentId == departmentId).ToList();
+        StateHasChanged();
+    }
+
+    private async Task<int?> GetDepartmentIdByVeterinarianId(int vetId)
+    {
+        if (vetId == 0) return null;
+        var vet = await VetRepo.GetAsync(vetId);
+        return vet?.DepartmentId;
+    }
+
+    private async Task HandleSubmit()
+    {
+        if (!IsValid) return;
+
+        if (Id == 0)
+        {
+            appointment.Status = "รอดำเนินการ";
+            await AppointmentRepo.CreateAsync(appointment);
+        }
+        else
+        {
+            await AppointmentRepo.UpdateAsync(appointment);
+        }
+
+        NavigationManager.NavigateTo("appointments");
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("appointments");
+    }
+
+    private async Task ConfirmAppointment() 
+    {
+        if (Id == 0) return;
+
+        appointment.Status = "ยืนยัน";
+        await AppointmentRepo.UpdateAsync(appointment);
+        NavigationManager.NavigateTo("appointments/history");
+    }
+}
